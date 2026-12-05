@@ -1,0 +1,20 @@
+# Agent mínimo. Substitua os placeholders <...>.
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: runbook-consulta
+  namespace: <NAMESPACE>
+spec:
+  harnessRef:
+    name: kagent-default
+  modelConfig: default-model-config
+  systemPrompt: |
+    Você responde dúvidas de operação consultando o índice de notas.
+    Só cite caminhos de nota devolvidos pelas ferramentas.
+  tools:
+    - type: McpServer
+      mcpServer:
+        name: notas-rag
+        toolNames:
+          - search_notes
+          - read_note

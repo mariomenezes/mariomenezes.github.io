@@ -1,0 +1,324 @@
+---
+title: "16 declarative agents in 0.7 GiB: kagent 1.0 on self-hosted Kubernetes"
+lang: en
+permalink: /en/2026/12/05/kagent-kubernetes-self-hosted/
+description: "An agent platform in a home lab, measured: 8 CRDs, 16 agents versioned in Git, 10 MCP servers, 13 schedules, 0.7 GiB and 50 millicores at rest, and 26.5 to 33.6 s per invocation on a local model."
+resumo: "What a GitOps-operated agent platform looks like: the 8 kagent 1.0 CRDs, a minimal Agent in YAML, how MCP servers plug in, and the measured cost — 0.7 GiB in the namespace and about 30 s per invocation on a local model."
+image: /assets/img/kagent-kubernetes-self-hosted/cover-en.png
+---
+
+*[Leia em português]({{ "/pt/2026/12/05/kagent-kubernetes-self-hosted/" | relative_url }})*
+
+<p class="status"><span class="pill">AGENTS series · post 1 of 7</span> <span>kagent 1.0.0 · measured on 5 December 2026</span></p>
+
+<p class="lead">What does it cost, in memory and in seconds, to run an AI agent platform inside your own cluster? In my lab it is 16 agents declared in Git, served by a local model, inside <strong>0.7 GiB</strong> of memory at rest — and each full invocation takes about <strong>30 s</strong>. This post is the map of the platform: the objects, how they reference each other, and what you need to repeat it.</p>
+
+This is a lab, not production: a single-node cluster, a consumer GPU and no availability guarantee. It is the first post in the series and it works as the glossary for the rest: `Agent`, `ModelConfig`, `RemoteMCPServer`, harness and schedule appear here with the definition the other posts will use.
+
+<div class="toc-box" markdown="1">
+<strong>In this post</strong>
+
+* TOC
+{:toc}
+</div>
+
+<div class="tiles">
+<div class="tile"><div class="tile-value">16</div><div class="tile-label">agents, one Git directory each</div></div>
+<div class="tile"><div class="tile-value">0.7 GiB</div><div class="tile-label">namespace memory at rest (snapshot)</div></div>
+<div class="tile"><div class="tile-value">10</div><div class="tile-label">MCP servers registered in the cluster</div></div>
+<div class="tile foco"><div class="tile-value">26.5–33.6 s</div><div class="tile-label">end-to-end invocation, 3 runs</div></div>
+</div>
+
+<div class="key" markdown="1">
+**In short**
+
+- The platform itself (controller, UI, tool server and harness) uses **262 Mi and 25 millicores** at rest. The 10 MCP servers add another **450 Mi**, more than the platform.
+- An agent invocation that searches the notes index and reads one note took **26.5 s, 29.4 s and 33.6 s** across three runs on a local 35-billion-parameter model. That is 27% spread between fastest and slowest.
+- **Schedules are not Kubernetes objects.** They live in kagent's own database, which breaks the "everything in Git" promise and requires a versioned JSON source applied out of band.
+- Changing the `ModelConfig` leaves every agent `Ready=False` for about **20 s**, and a `helm upgrade` silently undoes any hand-made `kubectl patch` on that object.
+- Negative result: a `RemoteMCPServer` pointing at a **literal IP** never becomes ready. The egress policy requires a DNS name; the fix is a selector-less `Service` with an `EndpointSlice`.
+- I do not report cost per task or success rate here: the measured window included a model-server outage, so that number belongs to post 4, with a clean week behind it.
+</div>
+
+## The problem
+
+Running one AI agent is easy: a process, an API key, a loop. Running **sixteen** is the hard part — different permissions, different tools, different schedules, and nobody able to remember which process sits on which machine with which prompt.
+
+The question in this post is: what does that operation look like when the agents are **Kubernetes objects** declared in Git and served by a model running in the lab itself? And what does it cost in memory, CPU and latency?
+
+The short answer: the resource cost is low and predictable — under 1 GiB for the platform and every tool server. The real cost is latency (tens of seconds per invocation) and the fact that part of the state, the schedules, escapes the declarative model.
+
+## Environment
+
+| Item | Value |
+|---|---|
+| Cluster | single-node k0s, in a VM on Proxmox VE |
+| Node | 8 GiB used of 11.6 GiB (69%); 1.7 vCPU in use (28%) at measurement time |
+| Agent platform | kagent 1.0.0 (controller 1.0.0, UI 1.0.0, tool server 0.3.0) |
+| Harness | `kagent-default`, image v1.0.0, gVisor sandbox |
+| Install | Helm via ArgoCD; CRDs in a separate release (`kagent-crds` 1.0.0) |
+| CRD API | `api.kagent.dev/v1alpha3` |
+| Default model | 35B-A3B (mixture of experts), quantized, served by llama.cpp on a 24 GB consumer GPU, exposed through an OpenAI-compatible API |
+| MCP servers | 10 registered: 1 upstream Python one, 4 of my own in Python from a ConfigMap, 1 in Go, plus index-reading instances |
+| Database | in-cluster Postgres (kagent session and schedule state) |
+| State at measurement | warm cluster, normal periodic-agent load, snapshot between 19:30 and 20:00 local time on 2026-12-05 |
+
+Every resource figure is a single reading from the cluster metrics aggregator, not an average. That is in the limits.
+
+<figure class="fig">
+<img src="{{ '/assets/img/kagent-kubernetes-self-hosted/ambiente-en.svg' | relative_url }}" alt="Environment diagram: a Proxmox node hosts the VM with the k0s cluster, containing the controller, the UI, the tool server, the sandboxed harness, Postgres and ten MCP server pods. Outside the cluster, on the same LAN, sit the GPU model server and the internal services the MCP servers query." loading="lazy">
+<figcaption>Where each piece runs. What to look at: the model is <strong>not</strong> in the cluster — it is an external OpenAI-compatible service, and the agent cluster only holds control, tools and state.</figcaption>
+</figure>
+
+## The eight objects
+
+kagent installs eight resource types. Knowing which one references which is 80% of operating it.
+
+| Object | Answers | How many here |
+|---|---|---|
+| `Agent` | what to do, with which prompt and which tools | 16 |
+| `AgentTemplate` | reusable configuration base | 1 |
+| `Harness` | which runtime the agent executes in (sandbox, image) | 1 |
+| `ModelConfig` | which model serves it, with which timeout | 4 |
+| `ModelProviderConfig` | how to talk to the provider (endpoint, credential) | 1 |
+| `RemoteMCPServer` | where the tools come from | 10 |
+| `EgressPolicy` | where the agent may open connections | per agent |
+| `SandboxTemplate` | runtime isolation | 1 |
+
+How to read the table: the volume lives in `Agent` and `RemoteMCPServer`. Everything else is infrastructure you write once. The four `ModelConfig` objects are roles, not four different models: default model, planner, route to the public model, and one for testing the planner.
+
+<pre class="mermaid">
+flowchart LR
+  A["Agent (16)"] --> H["Harness"]
+  A --> MC["ModelConfig (4)"]
+  A --> MCP["RemoteMCPServer (10)"]
+  A --> EP["EgressPolicy"]
+  H --> ST["SandboxTemplate"]
+  MC --> MPC["ModelProviderConfig"]
+  MPC --> R["Model router (external)"]
+  MCP --> S["Internal or external service"]
+  EP -. allows .-> S
+  classDef foco fill:#FDF0E7,stroke:#DD8452,color:#0F1B2D
+  class EP foco
+</pre>
+
+The highlighted object is the `EgressPolicy`: it does not make the agent work, it authorizes the agent to reach out — and it is where configuration breaks most often, as the next section shows.
+
+### An agent in YAML
+
+An agent is a Git directory with one manifest. Sanitized, the minimum viable one is this:
+
+```yaml
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: runbook-lookup
+  namespace: <NAMESPACE>
+spec:
+  harnessRef:
+    name: kagent-default
+  modelConfig: default-model-config
+  systemPrompt: |
+    You answer operations questions by querying the notes index.
+    Only cite note paths returned by the tools.
+  tools:
+    - type: McpServer
+      mcpServer:
+        name: notes-rag
+        toolNames:
+          - search_notes
+          - read_note
+```
+
+Three decisions matter in that file. First, `modelConfig`: it decides whether the agent talks to the local GPU or to the public API (the subject of post 2). Second, `toolNames`: the list is **restrictive**, and an agent that never needs to write does not get a write tool. Third, the prompt sentence about citing only tool-returned paths — without it the model invents note paths that do not exist, a behaviour I have seen consistently.
+
+The 16 agents live in sibling directories with a `_template` as the starting point. That makes `git log` the behaviour-change history of the platform, and it is the main practical win of the declarative model.
+
+### Tools: what MCP means here
+
+MCP (Model Context Protocol) is how the agent discovers and calls tools. In kagent each server is a `RemoteMCPServer` on streamable HTTP, authenticated with a header read from a Secret.
+
+The lab's ten servers come from three origins:
+
+| Origin | Examples | Note |
+|---|---|---|
+| Upstream project being consumed | task-tracker integration | more memory than the rest (145 Mi) |
+| My own, Python from a ConfigMap | tasks, updates, secret redaction | read the script only at startup: needs a restart after changes |
+| Off-the-shelf, in Go | observability | 78 Mi, cheapest per function delivered |
+
+The detail that cost me the most time: MCP servers **outside** the cluster cannot be referenced by IP. The egress policy requires a DNS name, and a `RemoteMCPServer` with a literal IP leaves the agent at `Compatible=False` with an invalid-egress-origin message. The fix is a selector-less `Service` plus an `EndpointSlice` pointing at the address, with the in-cluster service name in the URL. I reproduced this on 2026-12-05.
+
+### Schedules: where the declarative model ends
+
+Of the 13 schedules, 10 are active and 3 paused. They fire the periodic agents: request triage, execution, auditing, alert triage, and a weekly security sweep.
+
+And here is the honest limit of the GitOps promise: **a schedule is not a Kubernetes resource**. It is a row in kagent's Postgres. Practical consequences:
+
+- the source of truth I keep is a versioned JSON, applied through a gRPC call; the cluster does not reconcile it on its own;
+- restoring the cluster from Git does not restore the schedules without that step;
+- five Kubernetes CronJobs cover what does not belong in an agent (deterministic collection, item promotion), and those are declarative.
+
+I would rather say this than sell a 100% declarative platform that does not exist.
+
+## How to reproduce
+
+**Prerequisites:** a single-node Kubernetes cluster with roughly 4 GiB free, Helm, an OpenAI-compatible endpoint (local llama.cpp is fine) and about 40 minutes.
+
+1. **Install the CRDs, then the application**, as separate releases.
+
+   ```bash
+   helm install kagent-crds <REPO>/kagent-crds --version 1.0.0 -n <NAMESPACE> --create-namespace
+   helm install kagent <REPO>/kagent --version <VERSION> -n <NAMESPACE> -f values.yaml
+   ```
+
+   Success criterion: `kubectl get crd | grep kagent.dev` lists eight resources.
+
+2. **Point the `ModelConfig` at your endpoint.** Do it in `values.yaml`, not with `kubectl patch`: the next `helm upgrade` undoes the patch.
+
+   ```yaml
+   modelConfig:
+     provider: openAI
+     openAI:
+       baseUrl: http://<MODEL_HOST>:<PORT>/v1
+       model: <MODEL_NAME>
+       timeout: 600s
+   ```
+
+   Success criterion: `kubectl get modelconfig` shows the object with no error event.
+
+3. **Register an MCP server.** If it lives outside the cluster, create a selector-less `Service` and an `EndpointSlice` and use the internal URL `http://<service>.<namespace>.svc.cluster.local:<port>/mcp`.
+
+   Success criterion: `kubectl get remotemcpserver` shows `Accepted=True`.
+
+4. **Apply the agent** from the YAML above.
+
+   Success criterion: all five conditions `True`. This command is the standard diagnostic:
+
+   ```bash
+   kubectl get agent <NAME> -o jsonpath='{range .status.conditions[*]}{.type}={.status} {end}'
+   # Accepted=True EgressPoliciesApplied=True ResolvedRefs=True Compatible=True Ready=True
+   ```
+
+5. **One-line smoke test**, through the CLI:
+
+   ```bash
+   kagent agent invoke --session "$(kagent agent session create --agent <NAME> -o id)" --task "list your tools"
+   ```
+
+   It should return the tool list filtered by `toolNames`. The CLI default timeout is 5 minutes; with a local model and a large prompt, use `--timeout 15m`.
+
+6. **Measure**, as I did here: `kubectl top pod` for resources, and three timed invocations of the same task.
+
+**Variations that change the result:** the size of the system prompt and the number of exposed tools change latency directly, because they ride along on every model call; the inference server's slot count divides the available context; and swapping the gVisor sandbox for the default runtime cuts harness startup cost at the price of isolation.
+
+## Results
+
+### Resource cost: the tool servers cost more than the platform
+
+| Component | CPU | Memory | Requests (CPU/mem) | Limits (CPU/mem) |
+|---|---|---|---|---|
+| Controller | 21m | 119 Mi | 100m / 128 Mi | 2 / 512 Mi |
+| UI | 0m | 2 Mi | 100m / 256 Mi | 1 / 1 Gi |
+| Tool server | 1m | 78 Mi | 100m / 128 Mi | 1 / 512 Mi |
+| Harness (sandbox) | 3m | 63 Mi | none | none |
+| Upstream MCP (Python) | 5m | 145 Mi | none | mem 512 Mi |
+| My own MCPs (Python, 3) | 5m each | 55 / 69 / 49 Mi | 20m / 96 Mi | mem 256 Mi |
+| MCP in Go | 1m | 78 Mi | 20m / 64 Mi | mem 256 Mi |
+| Index MCP (previous one) | 5m | 57 Mi | 20m / 128 Mi | mem 384 Mi |
+
+<figure class="fig">
+<img src="{{ '/assets/img/kagent-kubernetes-self-hosted/memoria-en.svg' | relative_url }}" alt="Horizontal bar chart of memory in use per component, in MiB: upstream MCP 145, controller 119, tool server 78, Go MCP 78, updates MCP 69, harness 63, index MCP 57, tasks MCP 55, redaction MCP 49, UI 2. Platform bars in blue and MCP server bars in orange." loading="lazy">
+<figcaption>Memory in use per component, snapshot. What to look at: the longest bar is not the controller — it is a Python tool server, at 145 MiB.</figcaption>
+</figure>
+
+Three readings:
+
+- **The platform is cheap:** controller, UI, tool server and harness add up to 262 Mi and 25 millicores. The whole namespace at rest sits around 0.7 GiB and 50 millicores.
+- **Cost grows with tools, not with agents.** An agent is configuration; there is no per-agent process at rest. An MCP server, on the other hand, is a permanent pod. Ten of them add up to 450 Mi — more than the platform.
+- **Language matters at this scale.** The Go server uses 78 Mi; the Python ones range from 49 to 145 Mi for simpler jobs. On an 11.6 GiB node, that decides how many tools fit.
+
+A real agent only spends while running: the CronJobs' ephemeral pods came in at about 31 Mi each.
+
+### Latency: about 30 s per invocation, and the model is the bottleneck
+
+I timed the same task three times: an agent performing a semantic search on the notes index, reading one note and answering. Local 35B-A3B model, 2,000 to 6,000-token prompts per call.
+
+| Run | End-to-end time |
+|---|---|
+| 1 | 26.5 s |
+| 2 | 29.4 s |
+| 3 | 33.6 s |
+
+<figure class="fig">
+<img src="{{ '/assets/img/kagent-kubernetes-self-hosted/latencia-en.svg' | relative_url }}" alt="Dot plot of the three runs at 26.5, 29.4 and 33.6 seconds, with the median marked at 29.4 and the sample range shaded, annotated to note that three runs do not describe a distribution." loading="lazy">
+<figcaption>Three runs of the same task. What to look at: the 7.1 s range between fastest and slowest, with a sample of three — this is spread, not a single value.</figcaption>
+</figure>
+
+The reading:
+
+- **The time belongs to the model, not the platform.** There are three to four sequential model calls (decide, call tool, read result, answer), each with a few thousand prompt tokens. kagent's own overhead shows up in harness startup, in the milliseconds-to-a-few-seconds range.
+- **The 27% spread is expected** on an inference server shared with interactive use. I did not isolate the GPU for this measurement.
+- **This defines the kind of work that fits.** At roughly 30 s per invocation, periodic agents every 5 or 10 minutes are comfortable; agents inside an interactive loop are not.
+
+For anyone auditing the measurement, Gregg's seven questions applied to it:
+
+| Question | Answer |
+|---|---|
+| What is the limiter? | the inference server: tokens generated per call, in sequence |
+| Was it tuned? | yes, warm server and the lab's production configuration |
+| Did it exceed physical limits? | no; the model fits in VRAM, prompts well under the context window |
+| Were there errors? | none in these three runs |
+| Does it reproduce? | three runs, 26.5 to 33.6 s; not enough for a distribution |
+| Does it matter? | yes, it is the real task of one of the agents in use |
+| Did it really happen? | confirmed by the session log and the model server's counters |
+
+### Diagnostics: the five conditions
+
+In practice, 90% of problems surface as one of these conditions being `False`:
+
+| Condition | When it fails | What to check |
+|---|---|---|
+| `Accepted` | invalid manifest | object schema |
+| `ResolvedRefs` | missing reference | `ModelConfig`, harness or MCP name |
+| `EgressPoliciesApplied` | destination not allowed | the agent's egress policy |
+| `Compatible` | invalid egress origin | **literal IP in the MCP URL** |
+| `Ready` | reconciliation in progress | wait; ~20 s after a `ModelConfig` change |
+
+## What went wrong
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Agent `Compatible=False` after registering an external MCP | `RemoteMCPServer` URL with a literal IP; the egress policy requires a DNS name | selector-less `Service` + `EndpointSlice`, internal service URL |
+| Model timeout change reverted with no warning | `ModelConfig` is Helm-managed; `helm upgrade` undoes `kubectl patch` | persist the value in `values.yaml` |
+| My own MCP keeps the old behaviour after editing the script | the pod reads the ConfigMap only at startup | `rollout restart` after regenerating the ConfigMap |
+| Agents of one MCP stop without the MCP being down | server swapped without revalidating the agents that use it | check the MCP's `Accepted` **and** each agent's conditions |
+| All agents failing in series, in about 30 s each | model server down; with no destination, the call fails fast | outside the platform's scope: it is an external dependency and needs its own alert |
+
+That last row is the most useful finding for anyone building this: the platform does **not** degrade gracefully when the model goes away. It fails fast and retries at the next scheduled time. In my numbers that produced hundreds of destination-less requests in one afternoon, and it is the reason this post publishes no success rate.
+
+## Limits
+
+- Every CPU and memory number is a **single reading** between 19:30 and 20:00 on 2026-12-05, not an average or a peak. Proper sizing would need time series.
+- The latency figure has **three runs** of **one** task on a shared inference server. It is not a distribution and does not cover tasks with more tool calls.
+- The 20 s to `Ready` after a `ModelConfig` change was measured on 2026-11-30 and not repeated in this session (I avoided interrupting active agents).
+- **I do not publish agent success rate.** The available window includes almost four hours with the model server powered off, which contaminates the count. It belongs to post 4, after a week without interruptions.
+- I also do not measure cost per task, nor compare against third-party hosted agents.
+- I did not evaluate sandbox isolation: I use gVisor by default and have not tested escape.
+- Single version: kagent 1.0.0. Nothing here was validated on another version or on a multi-node cluster.
+
+## Material to reproduce
+
+In [`labs/kagent-kubernetes-self-hosted/`](https://github.com/mariomenezes/mariomenezes.github.io/blob/main/labs/kagent-kubernetes-self-hosted/): sanitized Helm values, the minimal `Agent`, an example `RemoteMCPServer` with `Service` and `EndpointSlice`, the raw measurement data and the script that generates the figures.
+
+## References
+
+1. kagent — project documentation, CRDs and Helm install. <https://kagent.dev/> — supports the names and the role of each object (`Agent`, `Harness`, `ModelConfig`, `RemoteMCPServer`).
+2. Model Context Protocol — specification, including the streamable HTTP transport. <https://modelcontextprotocol.io/> — supports the description of the transport and of tool discovery.
+3. Kubernetes — selector-less `Service` and `EndpointSlice`. <https://kubernetes.io/docs/concepts/services-networking/service/#services-without-selectors> — supports the fix for the out-of-cluster MCP server.
+4. gVisor — the sandbox isolation model used by the harness. <https://gvisor.dev/docs/> — supports the statement about the runtime, not about its effectiveness (not tested here).
+5. llama.cpp — server with an OpenAI-compatible API. <https://github.com/ggml-org/llama.cpp> — supports how the local model is consumed.
+6. Brendan Gregg, "Evaluating the Evaluation: A Benchmarking Checklist" (2018). <https://www.brendangregg.com/blog/2018-06-30/benchmarking-checklist.html> — origin of the seven questions applied to the latency measurement.
+
+---
+
+**Mario Menezes** — infrastructure, Kubernetes and service mesh. Comments, questions or corrections: [LinkedIn](https://www.linkedin.com/in/mario-a-menezes-costa/).

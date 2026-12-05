@@ -1,0 +1,46 @@
+# Servidor MCP fora do cluster.
+# A política de egress exige nome DNS: um RemoteMCPServer com IP literal deixa o
+# agent em Compatible=False ("invalid egress origin ... expected a DNS name").
+# Solução: Service sem selector + EndpointSlice, e URL com o nome do Service.
+apiVersion: v1
+kind: Service
+metadata:
+  name: notas-rag
+  namespace: <NAMESPACE>
+spec:
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      protocol: TCP
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: notas-rag
+  namespace: <NAMESPACE>
+  labels:
+    kubernetes.io/service-name: notas-rag
+addressType: IPv4
+ports:
+  - name: http
+    port: 8080
+    protocol: TCP
+endpoints:
+  - addresses:
+      - <IP_DO_SERVIDOR_MCP>
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: notas-rag
+  namespace: <NAMESPACE>
+spec:
+  protocol: STREAMABLE_HTTP
+  url: http://notas-rag.<NAMESPACE>.svc.cluster.local:8080/mcp
+  headersFrom:
+    - name: X-API-Key
+      valueFrom:
+        secretKeyRef:
+          name: <NOME_DO_SECRET>
+          key: <CHAVE_NO_SECRET>

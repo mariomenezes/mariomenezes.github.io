@@ -1,0 +1,11 @@
+# Trecho dos values do Helm. O ModelConfig é gerenciado pelo chart:
+# um kubectl patch é desfeito no próximo helm upgrade. Persista aqui.
+modelConfig:
+  provider: openAI
+  openAI:
+    baseUrl: http://<HOST_MODELO>:<PORTA>/v1
+    model: <NOME_DO_MODELO>
+    # modelo local com prompts grandes: o padrão é curto demais
+    timeout: 600s
+  apiKeySecretRef: <NOME_DO_SECRET>
+  apiKeySecretKey: <CHAVE_NO_SECRET>

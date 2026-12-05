@@ -1,0 +1,52 @@
+{
+  "medicao": {
+    "data": "2026-12-05",
+    "janela_local": "19:30-20:00",
+    "metodo": "kubectl top pod (leitura instantanea) + kubectl get para requests/limits",
+    "kagent": "1.0.0",
+    "cluster": "k0s de no unico em VM; 8 GiB usados de 11,6 GiB; 1,7 vCPU em uso"
+  },
+  "componentes": [
+    {"id": "mcp-oficial", "grupo": "mcp", "cpu_m": 5, "mem_mi": 145, "req": "sem", "lim": "mem 512 Mi",
+     "pt": "MCP oficial (Python)", "en": "Upstream MCP (Python)"},
+    {"id": "controller", "grupo": "plataforma", "cpu_m": 21, "mem_mi": 119, "req": "100m / 128 Mi", "lim": "2 / 512 Mi",
+     "pt": "controller", "en": "controller"},
+    {"id": "tools", "grupo": "plataforma", "cpu_m": 1, "mem_mi": 78, "req": "100m / 128 Mi", "lim": "1 / 512 Mi",
+     "pt": "servidor de ferramentas", "en": "tool server"},
+    {"id": "mcp-go", "grupo": "mcp", "cpu_m": 1, "mem_mi": 78, "req": "20m / 64 Mi", "lim": "mem 256 Mi",
+     "pt": "MCP em Go", "en": "MCP in Go"},
+    {"id": "mcp-updates", "grupo": "mcp", "cpu_m": 5, "mem_mi": 69, "req": "20m / 96 Mi", "lim": "mem 256 Mi",
+     "pt": "MCP de updates", "en": "updates MCP"},
+    {"id": "harness", "grupo": "plataforma", "cpu_m": 3, "mem_mi": 63, "req": "sem", "lim": "sem",
+     "pt": "harness (sandbox)", "en": "harness (sandbox)"},
+    {"id": "mcp-indice", "grupo": "mcp", "cpu_m": 5, "mem_mi": 57, "req": "20m / 128 Mi", "lim": "mem 384 Mi",
+     "pt": "MCP de índice", "en": "index MCP"},
+    {"id": "mcp-tarefas", "grupo": "mcp", "cpu_m": 5, "mem_mi": 55, "req": "20m / 96 Mi", "lim": "mem 256 Mi",
+     "pt": "MCP de tarefas", "en": "tasks MCP"},
+    {"id": "mcp-redacao", "grupo": "mcp", "cpu_m": 5, "mem_mi": 49, "req": "20m / 96 Mi", "lim": "mem 256 Mi",
+     "pt": "MCP de redação", "en": "redaction MCP"},
+    {"id": "ui", "grupo": "plataforma", "cpu_m": 0, "mem_mi": 2, "req": "100m / 256 Mi", "lim": "1 / 1 Gi",
+     "pt": "UI", "en": "UI"}
+  ],
+  "totais": {
+    "plataforma_mi": 262,
+    "plataforma_cpu_m": 25,
+    "mcps_mi": 450,
+    "mcps_cpu_m": 25,
+    "namespace_gib": 0.7,
+    "namespace_cpu_m": 50,
+    "pod_efemero_cronjob_mi": 31
+  },
+  "inventario": {
+    "agents": 16,
+    "agent_templates": 1,
+    "harness": 1,
+    "model_configs": 4,
+    "model_provider_configs": 1,
+    "remote_mcp_servers": 10,
+    "sandbox_templates": 1,
+    "schedules_total": 13,
+    "schedules_ativos": 10,
+    "cronjobs": 5
+  }
+}

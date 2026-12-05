@@ -1,0 +1,19 @@
+{
+  "medicao": {
+    "data": "2026-12-05",
+    "tarefa": "agent faz 1 busca semantica no indice de notas, le 1 nota e responde",
+    "modelo": "35B-A3B quantizado, llama.cpp, GPU de 24 GB, API compativel com OpenAI",
+    "prompt_tokens_por_chamada": "2000 a 6000",
+    "chamadas_ao_modelo_por_invocacao": "3 a 4",
+    "metodo": "kagent agent invoke cronometrado, servidor aquecido, GPU compartilhada com uso interativo",
+    "erros": 0
+  },
+  "execucoes_s": [26.5, 29.4, 33.6],
+  "ready_apos_mudanca_modelconfig_s": 20,
+  "ready_medido_em": "2026-11-30",
+  "limites": [
+    "3 execucoes de 1 tarefa: faixa, nao distribuicao",
+    "GPU nao isolada durante a medicao",
+    "nao cobre tarefas com mais chamadas de ferramenta"
+  ]
+}

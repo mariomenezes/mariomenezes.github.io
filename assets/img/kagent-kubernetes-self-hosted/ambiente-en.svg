@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="476.208pt" height="317.261813pt" viewBox="0 0 476.208 317.261813" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-05T23:14:28.298730</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 317.261813 
+L 476.208 317.261813 
+L 476.208 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 21.255984 284.640628 
+L 254.924496 284.640628 
+Q 259.470576 284.640628 259.470576 280.094549 
+L 259.470576 91.886837 
+Q 259.470576 87.340757 254.924496 87.340757 
+L 21.255984 87.340757 
+Q 16.709904 87.340757 16.709904 91.886837 
+L 16.709904 280.094549 
+Q 16.709904 284.640628 21.255984 284.640628 
+z
+" clip-path="url(#p1f77025f55)" style="fill: #f7fafd; stroke: #4c72b0; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 31.711968 173.261669 
+L 130.816512 173.261669 
+Q 133.54416 173.261669 133.54416 170.534021 
+L 133.54416 126.437045 
+Q 133.54416 123.709397 130.816512 123.709397 
+L 31.711968 123.709397 
+Q 28.98432 123.709397 28.98432 126.437045 
+L 28.98432 170.534021 
+Q 28.98432 173.261669 31.711968 173.261669 
+z
+" clip-path="url(#p1f77025f55)" style="fill: #ffffff; stroke: #4c72b0; stroke-width: 1.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 145.363968 173.261669 
+L 244.468512 173.261669 
+Q 247.19616 173.261669 247.19616 170.534021 
+L 247.19616 126.437045 
+Q 247.19616 123.709397 244.468512 123.709397 
+L 145.363968 123.709397 
+Q 142.63632 123.709397 142.63632 126.437045 
+L 142.63632 170.534021 
+Q 142.63632 173.261669 145.363968 173.261669 
+z
+" clip-path="url(#p1f77025f55)" style="fill: #ffffff; stroke: #4c72b0; stroke-width: 1.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 31.711968 245.998949 
+L 130.816512 245.998949 
+Q 133.54416 245.998949 133.54416 243.271301 
+L 133.54416 199.174325 
+Q 133.54416 196.446677 130.816512 196.446677 
+L 31.711968 196.446677 
+Q 28.98432 196.446677 28.98432 199.174325 
+L 28.98432 243.271301 
+Q 28.98432 245.998949 31.711968 245.998949 
+z
+" clip-path="url(#p1f77025f55)" style="fill: #ffffff; stroke: #4c72b0; stroke-width: 1.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 145.363968 245.998949 
+L 244.468512 245.998949 
+Q 247.19616 245.998949 247.19616 243.271301 
+L 247.19616 199.174325 
+Q 247.19616 196.446677 244.468512 196.446677 
+L 145.363968 196.446677 
+Q 142.63632 196.446677 142.63632 199.174325 
+L 142.63632 243.271301 
+Q 142.63632 245.998949 145.363968 245.998949 
+z
+" clip-path="url(#p1f77025f55)" style="fill: #ffffff; stroke: #4c72b0; stroke-width: 1.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 301.294512 173.261669 
+L 452.224368 173.261669 
+Q 454.952016 173.261669 454.952016 170.534021 
+L 454.952016 126.437045 
+Q 454.952016 123.709397 452.224368 123.709397 
+L 301.294512 123.709397 
+Q 298.566864 123.709397 298.566864 126.437045 
+L 298.566864 170.534021 
+Q 298.566864 173.261669 301.294512 173.261669 
+z
+" clip-path="url(#p1f77025f55)" style="fill: #fef7f2; stroke: #dd8452; stroke-width: 1.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 301.294512 245.998949 
+L 452.224368 245.998949 
+Q 454.952016 245.998949 454.952016 243.271301 
+L 454.952016 199.174325 
+Q 454.952016 196.446677 452.224368 196.446677 
+L 301.294512 196.446677 
+Q 298.566864 196.446677 298.566864 199.174325 
+L 298.566864 243.271301 
+Q 298.566864 245.998949 301.294512 245.998949 
+z
+" clip-path="url(#p1f77025f55)" style="fill: #fef7f2; stroke: #dd8452; stroke-width: 1.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_1">
+    <text style="font-weight: 700; font-size: 10.5px; font-family: 'DejaVu Sans', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: start; fill: #4c72b0" x="28.98432" y="103.706946" transform="rotate(-0 28.98432 103.706946)">VM: single-node cluster</text>
+   </g>
+   <g id="text_2">
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'DejaVu Sans', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #0f1b2d" x="81.26424" y="144.748278" transform="rotate(-0 81.26424 144.748278)">agent platform</text>
+   </g>
+   <g id="text_3">
+    <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #4b5563" x="81.26424" y="160.110738" transform="rotate(-0 81.26424 160.110738)">controller · UI · tools</text>
+   </g>
+   <g id="text_4">
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'DejaVu Sans', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #0f1b2d" x="194.91624" y="144.748278" transform="rotate(-0 194.91624 144.748278)">harness</text>
+   </g>
+   <g id="text_5">
+    <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #4b5563" x="194.91624" y="160.110738" transform="rotate(-0 194.91624 160.110738)">agent sandbox</text>
+   </g>
+   <g id="text_6">
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'DejaVu Sans', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #0f1b2d" x="81.26424" y="217.485187" transform="rotate(-0 81.26424 217.485187)">Postgres</text>
+   </g>
+   <g id="text_7">
+    <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #4b5563" x="81.26424" y="232.848018" transform="rotate(-0 81.26424 232.848018)">sessions and schedules</text>
+   </g>
+   <g id="text_8">
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'DejaVu Sans', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #0f1b2d" x="194.91624" y="217.485187" transform="rotate(-0 194.91624 217.485187)">10 MCP servers</text>
+   </g>
+   <g id="text_9">
+    <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #4b5563" x="194.91624" y="232.848018" transform="rotate(-0 194.91624 232.848018)">permanent pods</text>
+   </g>
+   <g id="text_10">
+    <text style="font-weight: 700; font-size: 10.5px; font-family: 'DejaVu Sans', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: start; fill: #dd8452" x="299.47608" y="103.706946" transform="rotate(-0 299.47608 103.706946)">outside the cluster</text>
+   </g>
+   <g id="text_11">
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'DejaVu Sans', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #0f1b2d" x="376.75944" y="144.748278" transform="rotate(-0 376.75944 144.748278)">model server</text>
+   </g>
+   <g id="text_12">
+    <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #4b5563" x="376.75944" y="160.110738" transform="rotate(-0 376.75944 160.110738)">24 GB GPU, llama.cpp</text>
+   </g>
+   <g id="text_13">
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'DejaVu Sans', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #0f1b2d" x="376.75944" y="217.485558" transform="rotate(-0 376.75944 217.485558)">internal services</text>
+   </g>
+   <g id="text_14">
+    <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #4b5563" x="376.75944" y="232.848018" transform="rotate(-0 376.75944 232.848018)">queried by the tools</text>
+   </g>
+   <g id="patch_9">
+    <path d="M 266.473049 148.258229 
+Q 280.838344 148.258229 293.526589 148.258229 
+" style="fill: none; stroke: #6b7280; stroke-width: 1.5; stroke-linecap: round"/>
+    <path d="M 287.926589 145.458229 
+L 293.526589 148.258229 
+L 287.926589 151.058229 
+z
+" style="fill: #6b7280; stroke: #6b7280; stroke-width: 1.5; stroke-linecap: round"/>
+   </g>
+   <g id="text_15">
+    <g id="patch_10">
+     <path d="M 253.429652 144.757149 
+L 308.244652 144.757149 
+L 308.244652 133.167149 
+L 253.429652 133.167149 
+z
+" style="fill: #ffffff"/>
+    </g>
+    <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #4b5563" x="280.837152" y="141.429922" transform="rotate(-0 280.837152 141.429922)">OpenAI API</text>
+   </g>
+   <g id="patch_11">
+    <path d="M 266.473049 220.995509 
+Q 280.838344 220.995509 293.526589 220.995509 
+" style="fill: none; stroke: #6b7280; stroke-width: 1.5; stroke-linecap: round"/>
+    <path d="M 287.926589 218.195509 
+L 293.526589 220.995509 
+L 287.926589 223.795509 
+z
+" style="fill: #6b7280; stroke: #6b7280; stroke-width: 1.5; stroke-linecap: round"/>
+   </g>
+   <g id="text_16">
+    <g id="patch_12">
+     <path d="M 268.323129 217.494429 
+L 293.351175 217.494429 
+L 293.351175 205.903686 
+L 268.323129 205.903686 
+z
+" style="fill: #ffffff"/>
+    </g>
+    <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #4b5563" x="280.837152" y="214.167202" transform="rotate(-0 280.837152 214.167202)">tools</text>
+   </g>
+   <g id="text_17">
+    <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: start; fill: #4b5563" x="17.61912" y="299.513389" transform="rotate(-0 17.61912 299.513389)">hypervisor node (Proxmox VE)</text>
+   </g>
+   <g id="text_18">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: start; fill: #4b5563" x="10.8" y="48.795234" transform="rotate(-0 10.8 48.795234)">In orange, what sits outside the agent cluster</text>
+   </g>
+   <g id="text_19">
+    <text style="font-weight: 700; font-size: 14px; font-family: 'DejaVu Sans', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: start" x="10.8" y="21.437813" transform="rotate(-0 10.8 21.437813)">Where each piece runs</text>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p1f77025f55">
+   <rect x="10.8" y="51.437813" width="454.608" height="255.024"/>
+  </clipPath>
+ </defs>
+</svg>
