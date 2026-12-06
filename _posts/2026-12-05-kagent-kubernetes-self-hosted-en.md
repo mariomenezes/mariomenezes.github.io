@@ -54,6 +54,16 @@ The lab has three virtualization nodes, dozens of containers and two Kubernetes 
 | Free-text requests | turns the request into a spec and, after my "approved", applies the change through a pull request | approval and merge are mine |
 | Failure diagnosis | analyses what failed, anonymizes the content and decides whether a retry is worth it (at most twice) | three failures in a row become a human pending item |
 
+<figure class="fig">
+<img src="{{ '/assets/img/kagent-kubernetes-self-hosted/execucoes-en.svg' | relative_url }}" alt="Stacked bars of recent runs per automation: alert triage 9 completed of 50, update executor 20 of 50, request triage 23 of 50, request executor 25 of 50, failure triage 25 of 38, update audit 15 of 24, tracker triage 1 of 2, daily summary 1 of 2, security sweep 2 of 2. Blue completed, orange failed, grey timed out." loading="lazy">
+<figcaption>Recent runs per automation. What to look at: the orange slice is large because the window includes almost 4 h with the model server switched off — which is why this post quotes no success rate as a design number.</figcaption>
+</figure>
+
+<figure class="fig">
+<img src="{{ '/assets/img/kagent-kubernetes-self-hosted/estados-en.svg' | relative_url }}" alt="Path of a request across six states: Request, Ready for approval, Approved, In Progress, In review (PR) and Done. Agent transitions are grey and the two human transitions, approve and merge, are red. A dashed arrow returns to the queue when the PR is closed without a merge or information is missing." loading="lazy">
+<figcaption>The path of a request and who moves each step. What to look at: the two red arrows are the only ones an agent cannot trigger.</figcaption>
+</figure>
+
 Two numbers give the scale of that operation: a failed upgrade was reverted by automatic rollback in **82 s**, and item promotion respects a cap of **8 per day**, with at most 2 in flight and 1 per host.
 
 The technical question of this post is then: what does that operation look like when each agent is a **Kubernetes object** declared in Git and served by a model running in the lab itself? And what does it cost in memory, CPU and latency?
@@ -279,6 +289,15 @@ That is three to four round trips to the model per run, and that is where the me
 
 - **A tool must return little.** A tool that lists the whole tracker blows past the inference slot's context. I replaced generic calls with compact tools that return only the next item and the fields needed.
 - **The tool list rides along on every call.** Exposing 30 tools to an agent costs tokens on each round trip. Filtering with `toolNames` is both a permission control and a cost control.
+
+### The executor: the model picks the action, code runs it
+
+<figure class="fig">
+<img src="{{ '/assets/img/kagent-kubernetes-self-hosted/executor-en.svg' | relative_url }}" alt="State machine of the update executor: free-space check of at least 500 MB, snapshot, upgrade, verification and Done. From the upgrade step an orange branch, failed in 21 seconds, leads to an automatic rollback in 82 seconds and then back to the queue, with no retry loop." loading="lazy">
+<figcaption>The update executor is a fixed playbook. What to look at: the orange branch — in the real run the upgrade failed in 21 s and the automatic rollback restored the container in 82 s.</figcaption>
+</figure>
+
+The agent does not write the command that runs on the machine: it picks an action from a closed list (snapshot, upgrade, verify, roll back), and a fixed command on the other side refuses protected targets. That separation exists because model-generated command text failed in ways no linter catches: flags that do not exist, truncated commands, a verification step that re-runs a destructive action. Post 6 goes into it.
 
 ### The decision layer: three roles, not one model
 

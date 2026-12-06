@@ -1,0 +1,26 @@
+{
+  "medicao": {
+    "data": "2026-12-05",
+    "fonte": "últimas execuções retornadas pela API por schedule (teto de 50 por schedule)",
+    "aviso": "entre 17:00 e ~20:47 UTC o servidor de modelos esteve desligado; a fatia de falhas está inflada por isso"
+  },
+  "schedules": [
+    {"id": "executor-pedidos", "pt": "executor de pedidos", "en": "request executor", "cron": "*/10", "sucesso": 25, "falha": 21, "timeout": 4},
+    {"id": "triagem-pedidos", "pt": "triagem de pedidos", "en": "request triage", "cron": "*/10", "sucesso": 23, "falha": 22, "timeout": 5},
+    {"id": "executor-updates", "pt": "executor de updates", "en": "update executor", "cron": "*/5", "sucesso": 20, "falha": 29, "timeout": 1},
+    {"id": "alertas", "pt": "triagem de alertas", "en": "alert triage", "cron": "*/15", "sucesso": 9, "falha": 36, "timeout": 5},
+    {"id": "triagem-falhas", "pt": "triagem de falhas", "en": "failure triage", "cron": "*/30", "sucesso": 25, "falha": 7, "timeout": 6},
+    {"id": "auditor-updates", "pt": "auditoria de updates", "en": "update audit", "cron": "hora em hora", "sucesso": 15, "falha": 8, "timeout": 1},
+    {"id": "seguranca", "pt": "varredura de segurança", "en": "security sweep", "cron": "semanal", "sucesso": 2, "falha": 0, "timeout": 0},
+    {"id": "saude-diaria", "pt": "resumo diário", "en": "daily summary", "cron": "diário", "sucesso": 1, "falha": 1, "timeout": 0},
+    {"id": "triagem-plane", "pt": "triagem do tracker", "en": "tracker triage", "cron": "3x por dia", "sucesso": 1, "falha": 0, "timeout": 1}
+  ],
+  "total": {"execucoes": 269, "sucesso": 123, "falha": 124, "timeout": 22},
+  "executor_updates": {
+    "rollback_automatico_s": 82,
+    "upgrade_falhou_em_s": 21,
+    "teto_por_dia": 8,
+    "max_em_voo": 2,
+    "max_por_host": 1
+  }
+}

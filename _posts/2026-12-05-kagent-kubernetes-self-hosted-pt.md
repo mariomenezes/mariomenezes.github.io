@@ -54,6 +54,16 @@ O laboratório tem três nós de virtualização, dezenas de contêineres e dois
 | Pedidos em texto livre | transforma o pedido em especificação, e depois do meu "aprovado" aplica a mudança via pull request | aprovação e merge são meus |
 | Diagnóstico de falhas | analisa o que falhou, anonimiza o conteúdo e decide se vale reenviar (no máximo duas vezes) | três falhas seguidas viram pendência humana |
 
+<figure class="fig">
+<img src="{{ '/assets/img/kagent-kubernetes-self-hosted/execucoes-pt.svg' | relative_url }}" alt="Barras empilhadas das execuções recentes por automação: triagem de alertas 9 concluídas de 50, executor de updates 20 de 50, triagem de pedidos 23 de 50, executor de pedidos 25 de 50, triagem de falhas 25 de 38, auditoria de updates 15 de 24, triagem do tracker 1 de 2, resumo diário 1 de 2, varredura de segurança 2 de 2. Azul concluiu, laranja falhou, cinza estourou o tempo." loading="lazy">
+<figcaption>Execuções recentes por automação. O que olhar: a fatia laranja é grande porque a janela inclui quase 4 h com o servidor de modelos desligado — por isso este post não cita taxa de sucesso como número do desenho.</figcaption>
+</figure>
+
+<figure class="fig">
+<img src="{{ '/assets/img/kagent-kubernetes-self-hosted/estados-pt.svg' | relative_url }}" alt="Caminho de um pedido em seis estados: Pedido, Pronto para aprovar, Aprovado, In Progress, Em revisão (PR) e Done. As transições de agent estão em cinza e as duas transições humanas, aprovar e dar merge, em vermelho. Uma seta tracejada volta para a fila quando o PR é fechado sem merge ou falta informação." loading="lazy">
+<figcaption>O caminho de um pedido e quem move cada passo. O que olhar: as duas setas vermelhas são as únicas que um agent não consegue acionar.</figcaption>
+</figure>
+
 Dois números dessa operação dão a escala: um upgrade que deu errado foi revertido por rollback automático em **82 s**, e a promoção de itens respeita um teto de **8 por dia**, com no máximo 2 em execução e 1 por host.
 
 A pergunta técnica do post é, então: como fica essa operação quando cada agent é um **objeto do Kubernetes** declarado em Git, atendido por um modelo que roda no próprio laboratório? E qual o preço em memória, CPU e latência?
@@ -279,6 +289,15 @@ São três a quatro idas ao modelo por rodada, e é aí que vão os 26,5 a 33,6 
 
 - **A ferramenta precisa devolver pouco.** Uma tool que lista o tracker inteiro estoura o contexto do slot de inferência. Troquei chamadas genéricas por ferramentas compactas, que devolvem só o próximo item e os campos necessários.
 - **A lista de ferramentas entra em toda chamada.** Expor 30 tools a um agent cobra tokens em cada ida ao modelo. Filtrar por `toolNames` é tanto controle de permissão quanto economia.
+
+### O executor: o modelo escolhe a ação, o código executa
+
+<figure class="fig">
+<img src="{{ '/assets/img/kagent-kubernetes-self-hosted/executor-pt.svg' | relative_url }}" alt="Máquina de estados do executor de updates: verificação de espaço livre maior ou igual a 500 MB, snapshot, upgrade, verificação e Done. Do passo de upgrade sai um ramo laranja, falhou em 21 segundos, para rollback automático em 82 segundos e depois volta para a fila, sem reexecutar em laço." loading="lazy">
+<figcaption>O executor de atualizações é um playbook fixo. O que olhar: o ramo laranja — na execução real, o upgrade falhou em 21 s e o rollback automático devolveu o contêiner ao estado anterior em 82 s.</figcaption>
+</figure>
+
+O agent não escreve o comando que vai rodar na máquina: ele escolhe uma ação de uma lista fechada (snapshot, upgrade, verificar, reverter), e um comando fixo no outro lado recusa alvos protegidos. Essa separação existe porque texto de comando gerado por modelo falhou de formas que nenhum lint pega: flags que não existem, comandos truncados, verificação que reexecuta uma ação destrutiva. O post 6 detalha.
 
 ### A camada de decisão: três papéis, não um modelo
 
