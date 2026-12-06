@@ -1,17 +1,17 @@
 ---
-title: "16 declarative agents in 0.7 GiB: kagent 1.0 on self-hosted Kubernetes"
+title: "16 agents running my home lab: updates, alerts and PRs with kagent on Kubernetes"
 lang: en
 permalink: /en/2026/12/05/kagent-kubernetes-self-hosted/
-description: "Experimenting with kagent 1.0 in a home lab: the full agent pipeline (trigger, MCP tools, decision layer and human gates) and the measured cost — 0.7 GiB at rest and 26.5 to 33.6 s per invocation on a local model."
-resumo: "What a GitOps-operated agent platform looks like: the 8 kagent 1.0 CRDs, a minimal Agent in YAML, how MCP servers plug in, and the measured cost — 0.7 GiB in the namespace and about 30 s per invocation on a local model."
-image: /assets/img/kagent-kubernetes-self-hosted/cover-en.png
+description: "Experimenting with kagent 1.0: declarative agents operating a real home lab — container updates with rollback, alert triage, a security sweep and free-text requests turned into pull requests. Full pipeline, human gates and the measured cost (0.7 GiB, ~30 s per invocation)."
+resumo: "I put 16 agents to work operating my home lab: updating containers with snapshot and rollback, triaging alerts, sweeping for security findings and turning requests into pull requests. I still approve and merge. The design, the failures and the measured cost."
+image: /assets/img/kagent-kubernetes-self-hosted/cover-anim-en.png
 ---
 
 *[Leia em português]({{ "/pt/2026/12/05/kagent-kubernetes-self-hosted/" | relative_url }})*
 
 <p class="status"><span class="pill">AGENTS series · post 1 of 7</span> <span>kagent 1.0.0 · measured on 5 December 2026</span></p>
 
-<p class="lead">What does it cost, in memory and in seconds, to run an AI agent platform inside your own cluster? In my lab it is 16 agents declared in Git, served by a local model, inside <strong>0.7 GiB</strong> of memory at rest — and each full invocation takes about <strong>30 s</strong>. This post is the write-up of that experiment: the whole pipeline, from trigger to pull request, and what it costs in resources and in time.</p>
+<p class="lead">How much of a lab's operation can you delegate to AI agents before a human is needed? I put <strong>16 agents</strong> in charge of my home lab — updating containers, triaging alerts, sweeping for security findings and turning free-text requests into pull requests — with the model running at home. They get all the way to the PR on their own; <strong>approving and merging is still mine</strong>. This post is the full design of that experiment, with what broke and what it cost.</p>
 
 This is a lab, not production: a single-node cluster, a consumer GPU, no availability guarantee and a tool I have only been experimenting with for a few weeks.
 
@@ -42,13 +42,23 @@ This is a lab, not production: a single-node cluster, a consumer GPU, no availab
 - I do not report cost per task or success rate here: the measured window included a model-server outage, so that number belongs to post 4, with a clean week behind it.
 </div>
 
-## The problem
+## What the agents actually handle
 
-Running one AI agent is easy: a process, an API key, a loop. Running **sixteen** is the hard part — different permissions, different tools, different schedules, and nobody able to remember which process sits on which machine with which prompt.
+The lab has three virtualization nodes, dozens of containers and two Kubernetes clusters. Operating that is repetitive and dull, and it became the training ground for learning kagent. What is live today:
 
-The question in this post is: what does that operation look like when the agents are **Kubernetes objects** declared in Git and served by a model running in the lab itself? And what does it cost in memory, CPU and latency?
+| Job | What the agent does on its own | Where it stops |
+|---|---|---|
+| Container updates | collects pending work, classifies risk, applies within the window: snapshot, upgrade, verification, and automatic rollback on failure | critical containers are flagged as manual |
+| Alert triage | reads the alert and the metrics, comments the likely cause in the tracker and closes what resolved itself | critical alerts are only closed by me |
+| Security | weekly sweep of the clusters and hypervisors, opens at most two requests per run, with deduplication | it opens the request; it fixes nothing |
+| Free-text requests | turns the request into a spec and, after my "approved", applies the change through a pull request | approval and merge are mine |
+| Failure diagnosis | analyses what failed, anonymizes the content and decides whether a retry is worth it (at most twice) | three failures in a row become a human pending item |
 
-The short answer: the resource cost is low and predictable — under 1 GiB for the platform and every tool server. The real cost is latency (tens of seconds per invocation) and the fact that part of the state, the schedules, escapes the declarative model.
+Two numbers give the scale of that operation: a failed upgrade was reverted by automatic rollback in **82 s**, and item promotion respects a cap of **8 per day**, with at most 2 in flight and 1 per host.
+
+The technical question of this post is then: what does that operation look like when each agent is a **Kubernetes object** declared in Git and served by a model running in the lab itself? And what does it cost in memory, CPU and latency?
+
+The short answer: the resource cost is low and predictable — under 1 GiB for the platform and every tool server. The real cost is latency (tens of seconds per invocation), the dependency on a GPU that is not always on, and the fact that part of the state escapes the declarative model.
 
 ## Environment
 
@@ -163,6 +173,11 @@ And here is the honest limit of the GitOps promise: **a schedule is not a Kubern
 I would rather say this than sell a 100% declarative platform that does not exist.
 
 ## The full pipeline: from trigger to effect
+
+<figure class="fig wide">
+<img src="{{ '/assets/img/kagent-kubernetes-self-hosted/operacao-en.gif' | relative_url }}" alt="Animation of one operation's path: the trigger (schedule, alert or request) activates the agent; the agent calls the model router, which sends the request to the local 35B model on the home GPU or, for large context, to the public model; the agent uses its tools (tracker, read-only cluster access, SSH playbook with snapshot, upgrade and rollback); the change leaves as a pull request; the human approves and merges; GitOps applies it and the agent verifies and closes the item." loading="lazy">
+<figcaption>The full path of one operation, step by step. What to look at: the only red node is the human, and nothing reaches the cluster without passing through it. <a href="{{ '/assets/img/kagent-kubernetes-self-hosted/cover-anim-en.png' | relative_url }}">Static version</a>.</figcaption>
+</figure>
 
 The objects explain the configuration, not the behaviour. In practice the lab has five layers: **what triggers**, **who thinks**, **what it may touch**, **which model answers** and **what changes in the world**. The diagram below is the real design, with roles instead of internal names.
 

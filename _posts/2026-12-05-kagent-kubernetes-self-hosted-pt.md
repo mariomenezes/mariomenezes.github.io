@@ -1,17 +1,17 @@
 ---
-title: "16 agents declarativos por 0,7 GiB: kagent 1.0 em Kubernetes self-hosted"
+title: "16 agents cuidando do meu homelab: atualizações, alertas e PRs com kagent em Kubernetes"
 lang: pt-BR
 permalink: /pt/2026/12/05/kagent-kubernetes-self-hosted/
-description: "Experimento com kagent 1.0 no homelab: o pipeline completo dos agents (gatilho, ferramentas MCP, camada de decisão e travas humanas) e o custo medido — 0,7 GiB em repouso e 26,5 a 33,6 s por invocação com modelo local."
-resumo: "O que é uma plataforma de agents operada por GitOps: os 8 CRDs do kagent 1.0, um Agent mínimo em YAML, como os servidores MCP entram, e o custo medido — 0,7 GiB no namespace e cerca de 30 s por invocação com modelo local."
-image: /assets/img/kagent-kubernetes-self-hosted/cover-pt.png
+description: "Experimento com kagent 1.0: agents declarativos operando um homelab de verdade — atualizações de contêiner com rollback, triagem de alertas, varredura de segurança e pedidos que viram pull request. Pipeline completo, travas humanas e o custo medido (0,7 GiB, ~30 s por invocação)."
+resumo: "Coloquei 16 agents para operar o homelab: atualizar contêineres com snapshot e rollback, triar alertas, varrer segurança e transformar pedidos em pull request. Eu continuo aprovando e dando merge. O desenho completo, os erros e o custo medido."
+image: /assets/img/kagent-kubernetes-self-hosted/cover-anim-pt.png
 ---
 
 *[Read in English]({{ "/en/2026/12/05/kagent-kubernetes-self-hosted/" | relative_url }})*
 
 <p class="status"><span class="pill">Série AGENTS · post 1 de 7</span> <span>kagent 1.0.0 · medições de 5 de dezembro de 2026</span></p>
 
-<p class="lead">Quanto custa, em memória e em segundos, manter uma plataforma de agents de IA rodando no próprio cluster? No meu laboratório são 16 agents declarados em Git, servidos por um modelo local, dentro de <strong>0,7 GiB</strong> de memória em repouso — e cada invocação completa leva cerca de <strong>30 s</strong>. Este post é o relato desse experimento: o pipeline inteiro, do gatilho ao pull request, e o que custa em recursos e em tempo.</p>
+<p class="lead">Quanta operação de um laboratório dá para delegar a agents de IA antes de precisar de uma pessoa? Coloquei <strong>16 agents</strong> para cuidar do meu homelab — atualizar contêineres, triar alertas, varrer segurança e transformar pedidos em texto livre em pull request — com o modelo rodando em casa. Eles chegam até o PR sozinhos; <strong>aprovar e dar merge continua comigo</strong>. Este post é o desenho completo desse experimento, com o que quebrou e o que custou.</p>
 
 Isto é laboratório, não produção: um cluster de nó único, uma GPU doméstica, nenhuma garantia de disponibilidade e uma ferramenta que estou experimentando há poucas semanas.
 
@@ -42,13 +42,23 @@ Isto é laboratório, não produção: um cluster de nó único, uma GPU domést
 - Não meço custo por tarefa nem taxa de sucesso aqui: a janela medida teve uma indisponibilidade do servidor de modelos, e esse número fica para o post 4, com uma semana limpa.
 </div>
 
-## O problema
+## O que os agents cuidam hoje
 
-Rodar um agent de IA é fácil: um processo, uma chave de API, um laço. O difícil é operar **dezesseis** deles, com permissões diferentes, ferramentas diferentes, horários diferentes, sem que ninguém precise lembrar qual processo está em qual máquina e com qual prompt.
+O laboratório tem três nós de virtualização, dezenas de contêineres e dois clusters Kubernetes. A operação disso é repetitiva e chata, e foi ela que virou o campo de treino para aprender o kagent. O que está no ar:
 
-A pergunta deste post é: como fica essa operação quando os agents são **objetos do Kubernetes** declarados em Git, atendidos por um modelo que roda no próprio laboratório? E qual é o preço disso em memória, CPU e latência?
+| Trabalho | O que o agent faz sozinho | Onde para |
+|---|---|---|
+| Atualização de contêineres | coleta pendências, classifica risco, aplica dentro da janela: snapshot, upgrade, verificação e rollback automático se falhar | contêineres críticos são marcados como manuais |
+| Triagem de alertas | lê o alerta e as métricas, comenta a causa provável no tracker e fecha o que se resolveu sozinho | alerta crítico só é fechado por mim |
+| Segurança | varredura semanal dos clusters e dos hipervisores, abre no máximo dois pedidos por rodada, com deduplicação | abre o pedido; não corrige nada |
+| Pedidos em texto livre | transforma o pedido em especificação, e depois do meu "aprovado" aplica a mudança via pull request | aprovação e merge são meus |
+| Diagnóstico de falhas | analisa o que falhou, anonimiza o conteúdo e decide se vale reenviar (no máximo duas vezes) | três falhas seguidas viram pendência humana |
 
-A resposta curta: o preço em recursos é baixo e previsível — menos de 1 GiB para a plataforma e todos os servidores de ferramentas. O preço real está na latência (dezenas de segundos por invocação) e no fato de que uma parte do estado, os schedules, escapa do modelo declarativo.
+Dois números dessa operação dão a escala: um upgrade que deu errado foi revertido por rollback automático em **82 s**, e a promoção de itens respeita um teto de **8 por dia**, com no máximo 2 em execução e 1 por host.
+
+A pergunta técnica do post é, então: como fica essa operação quando cada agent é um **objeto do Kubernetes** declarado em Git, atendido por um modelo que roda no próprio laboratório? E qual o preço em memória, CPU e latência?
+
+A resposta curta: o preço em recursos é baixo e previsível — menos de 1 GiB para a plataforma e todos os servidores de ferramentas. O preço real está na latência (dezenas de segundos por invocação), na dependência de uma GPU que nem sempre está ligada, e no fato de que uma parte do estado escapa do modelo declarativo.
 
 ## Ambiente
 
@@ -163,6 +173,11 @@ E aqui está o limite honesto da promessa de GitOps: **schedule não é recurso 
 Prefiro dizer isso do que vender uma plataforma 100% declarativa que não existe.
 
 ## O pipeline completo: do gatilho ao efeito
+
+<figure class="fig wide">
+<img src="{{ '/assets/img/kagent-kubernetes-self-hosted/operacao-pt.gif' | relative_url }}" alt="Animação do caminho de uma operação: o gatilho (schedule, alerta ou pedido) ativa o agent; o agent chama o roteador de modelos, que manda o pedido para o modelo local de 35B na GPU de casa ou, em contexto grande, para o modelo público; o agent usa as ferramentas (tracker, leitura do cluster, playbook SSH com snapshot, upgrade e rollback); a mudança sai como pull request; o humano aprova e dá merge; o GitOps aplica e o agent verifica e fecha o item." loading="lazy">
+<figcaption>O caminho completo de uma operação, passo a passo. O que olhar: o único nó em vermelho é o humano, e nada chega ao cluster sem passar por ele. <a href="{{ '/assets/img/kagent-kubernetes-self-hosted/cover-anim-pt.png' | relative_url }}">Versão estática</a>.</figcaption>
+</figure>
 
 Os objetos explicam a configuração, não o funcionamento. Na prática o laboratório tem cinco camadas: **o que aciona**, **quem pensa**, **o que ele pode tocar**, **qual modelo responde** e **o que muda no mundo**. O diagrama abaixo é o desenho real, com os papéis em vez dos nomes internos.
 
