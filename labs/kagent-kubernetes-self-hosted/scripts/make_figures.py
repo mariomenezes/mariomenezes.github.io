@@ -42,6 +42,9 @@ T = {
         med="mediana 29,4 s",
         faixa="faixa das 3 execuções",
         nota="3 execuções descrevem faixa,\nnão distribuição",
+        mini_t="memória por componente (MiB)",
+        mini_l1="azul: plataforma (262 MiB)",
+        mini_l2="laranja: servidores de ferramentas (450 MiB)",
         cover1="16 agents declarativos\npor 0,7 GiB",
         cover2="kagent 1.0 em Kubernetes self-hosted:\no custo medido da plataforma",
     ),
@@ -71,6 +74,9 @@ T = {
         med="median 29.4 s",
         faixa="range of the 3 runs",
         nota="3 runs describe a range,\nnot a distribution",
+        mini_t="memory per component (MiB)",
+        mini_l1="blue: platform (262 MiB)",
+        mini_l2="orange: tool servers (450 MiB)",
         cover1="16 declarative agents\nin 0.7 GiB",
         cover2="kagent 1.0 on self-hosted Kubernetes:\nthe measured cost of the platform",
     ),
@@ -161,7 +167,12 @@ def cover(lang):
         vals = [c["mem_mi"] for c in comps]
         cores = ["#FFA066" if c["grupo"] == "mcp" else "#7FA7E0" for c in comps]
         ax.barh(range(len(vals)), vals, color=cores, height=0.7)
-        ax.set_xticks([]); ax.set_yticks([])
+        ax.set_xticks([]); ax.set_yticks([]); ax.set_xlim(0, max(vals) * 1.32)
+        ax.text(max(vals) * 1.03, len(vals) - 1, f"{max(vals)} MiB", va="center",
+                fontsize=11, color="#C9D3E0")
+        ax.text(0, len(vals) + 0.9, t["mini_t"], fontsize=11.5, color="#FFFFFF", va="bottom")
+        ax.text(0, -2.1, t["mini_l1"], fontsize=10.5, color="#7FA7E0", va="top")
+        ax.text(0, -3.4, t["mini_l2"], fontsize=10.5, color="#FFA066", va="top")
 
     capa(os.path.join(OUT, f"cover-{lang}.png"), t["cover1"], t["cover2"], mini)
 
