@@ -2,7 +2,7 @@
 title: "16 agents declarativos por 0,7 GiB: kagent 1.0 em Kubernetes self-hosted"
 lang: pt-BR
 permalink: /pt/2026/12/05/kagent-kubernetes-self-hosted/
-description: "A plataforma de agents do laboratório em números: 8 CRDs, 16 agents versionados em Git, 10 servidores MCP, 13 schedules, 0,7 GiB e 50 milicores em repouso, e 26,5 a 33,6 s por invocação com modelo local."
+description: "Experimento com kagent 1.0 no homelab: o pipeline completo dos agents (gatilho, ferramentas MCP, camada de decisão e travas humanas) e o custo medido — 0,7 GiB em repouso e 26,5 a 33,6 s por invocação com modelo local."
 resumo: "O que é uma plataforma de agents operada por GitOps: os 8 CRDs do kagent 1.0, um Agent mínimo em YAML, como os servidores MCP entram, e o custo medido — 0,7 GiB no namespace e cerca de 30 s por invocação com modelo local."
 image: /assets/img/kagent-kubernetes-self-hosted/cover-pt.png
 ---
@@ -11,9 +11,9 @@ image: /assets/img/kagent-kubernetes-self-hosted/cover-pt.png
 
 <p class="status"><span class="pill">Série AGENTS · post 1 de 7</span> <span>kagent 1.0.0 · medições de 5 de dezembro de 2026</span></p>
 
-<p class="lead">Quanto custa, em memória e em segundos, manter uma plataforma de agents de IA rodando no próprio cluster? No meu laboratório são 16 agents declarados em Git, servidos por um modelo local, dentro de <strong>0,7 GiB</strong> de memória em repouso — e cada invocação completa leva cerca de <strong>30 s</strong>. Este post é o mapa da plataforma: os objetos, como eles se referenciam e o que o leitor precisa para repetir.</p>
+<p class="lead">Quanto custa, em memória e em segundos, manter uma plataforma de agents de IA rodando no próprio cluster? No meu laboratório são 16 agents declarados em Git, servidos por um modelo local, dentro de <strong>0,7 GiB</strong> de memória em repouso — e cada invocação completa leva cerca de <strong>30 s</strong>. Este post é o relato desse experimento: o pipeline inteiro, do gatilho ao pull request, e o que custa em recursos e em tempo.</p>
 
-Isto é laboratório, não produção: um cluster de nó único, uma GPU doméstica e nenhuma garantia de disponibilidade. Este é o primeiro post da série e serve de glossário para os próximos: `Agent`, `ModelConfig`, `RemoteMCPServer`, harness e schedule aparecem aqui com a definição que os outros posts vão usar.
+Isto é laboratório, não produção: um cluster de nó único, uma GPU doméstica, nenhuma garantia de disponibilidade e uma ferramenta que estou experimentando há poucas semanas. Este é o primeiro post da série e serve de glossário para os próximos: `Agent`, `ModelConfig`, `RemoteMCPServer`, harness e schedule aparecem aqui com a definição que os outros posts vão usar.
 
 <div class="toc-box" markdown="1">
 <strong>Neste post</strong>
@@ -159,6 +159,123 @@ E aqui está o limite honesto da promessa de GitOps: **schedule não é recurso 
 - cinco CronJobs do Kubernetes complementam o que não convém a um agent (coleta determinística, promoção de itens), e esses sim são declarativos.
 
 Prefiro dizer isso do que vender uma plataforma 100% declarativa que não existe.
+
+## O pipeline completo: do gatilho ao efeito
+
+Os objetos explicam a configuração, não o funcionamento. Na prática o laboratório tem cinco camadas: **o que aciona**, **quem pensa**, **o que ele pode tocar**, **qual modelo responde** e **o que muda no mundo**. O diagrama abaixo é o desenho real, com os papéis em vez dos nomes internos.
+
+<pre class="mermaid">
+flowchart TB
+  subgraph G["1 · acionamento"]
+    S["schedule do kagent (10 ativos)"]
+    C["CronJob do Kubernetes (5, determinístico)"]
+    E["evento: alerta do monitoramento"]
+    H1["humano: comentário ou aprovação"]
+  end
+  subgraph A["2 · agents (16, declarados em Git)"]
+    TR["triagem: pedido vira especificação"]
+    EX["execução: aplica o que foi aprovado"]
+    AU["auditoria: aprovar, esperar ou manual"]
+    DG["diagnóstico: analisa o que falhou"]
+  end
+  subgraph F["3 · ferramentas (10 servidores MCP)"]
+    MT["tracker: ler item, comentar, mudar estado"]
+    MG["git: abrir PR em branch próprio"]
+    MO["observabilidade: métricas e alertas"]
+    MR["índice de notas: busca semântica"]
+    MK["cluster: leitura de recursos"]
+    MS["playbook por SSH com comando fixo"]
+  end
+  subgraph M["4 · decisão (modelos)"]
+    RO["roteador semântico (regra de prioridade)"]
+    L1["executor local 35B-A3B"]
+    L2["planejador local"]
+    PU["modelo público (API)"]
+  end
+  subgraph O["5 · efeito"]
+    PR["pull request em branch do agent"]
+    ES["novo estado do item"]
+    EV["comentário com evidência"]
+    GA["GitOps aplica no cluster"]
+  end
+  S --> A
+  C --> MT
+  E --> MT
+  H1 --> A
+  TR --> MT
+  TR --> MR
+  AU --> MT
+  DG --> MO
+  EX --> MG
+  EX --> MK
+  EX --> MS
+  A --> RO
+  RO --> L1
+  RO --> L2
+  RO --> PU
+  MT --> ES
+  MT --> EV
+  MG --> PR
+  PR --> H2["humano: revisa e faz merge"]
+  H2 --> GA
+  ES --> H1
+  classDef foco fill:#FDF0E7,stroke:#DD8452,color:#0F1B2D
+  class H1,H2 foco
+</pre>
+
+Dois pontos laranja no diagrama: eles são as **duas travas humanas**. Nenhum agent aprova um pedido e nenhum agent faz merge. Tudo que um agent de execução consegue fazer sozinho é abrir um pull request em um branch próprio, em caminhos permitidos; o efeito no cluster só existe depois que uma pessoa aceita.
+
+### Como um agent é acionado
+
+| Gatilho | Quem dispara | Exemplo aqui | Frequência |
+|---|---|---|---|
+| Schedule do kagent | o próprio kagent, a partir do banco | triagem de pedidos, execução, auditoria | de 5 em 5 min até semanal |
+| CronJob do Kubernetes | o cluster | coleta de pendências de atualização, promoção de itens por política | diário e de 5 em 5 min |
+| Evento | o receptor de alertas do monitoramento, que cria um item | alerta de disco ou de serviço fora do ar | quando acontece |
+| Humano | uma resposta no tracker | pedido novo, aprovação, resposta a uma pergunta do agent | sob demanda |
+
+A leitura importante: **o agent não é um processo que fica esperando**. Não existe pod por agent. Um gatilho cria uma sessão, a sessão roda em um sandbox efêmero e morre. É por isso que 16 agents custam 0 MiB em repouso e o custo fixo está nos servidores de ferramentas.
+
+A separação entre schedule de agent e CronJob também é uma decisão de desenho, não um acaso: o que é **regra fixa** (janela de manutenção, limite de itens por dia, deduplicação) ficou em código determinístico, em CronJob. O que exige **interpretação** (ler um pedido em texto livre, escrever uma especificação, diagnosticar uma falha) ficou no agent. Essa fronteira é o assunto do post 6.
+
+### O que acontece dentro de uma rodada
+
+<pre class="mermaid">
+sequenceDiagram
+  participant S as gatilho
+  participant K as controller
+  participant H as harness (sandbox)
+  participant M as modelo
+  participant T as servidor MCP
+  S->>K: dispara a execução
+  K->>H: cria a sessão (prompt + lista de ferramentas permitidas)
+  H->>M: mensagens + esquema das ferramentas
+  M-->>H: "chame search_notes(...)"
+  H->>T: HTTP com token da instância
+  T-->>H: resultado compacto
+  H->>M: resultado da ferramenta
+  M-->>H: resposta final
+  H-->>K: transcrição, estado e custo
+</pre>
+
+São três a quatro idas ao modelo por rodada, e é aí que vão os 26,5 a 33,6 s medidos. Duas consequências práticas que só aparecem quando se monta isso:
+
+- **A ferramenta precisa devolver pouco.** Uma tool que lista o tracker inteiro estoura o contexto do slot de inferência. Troquei chamadas genéricas por ferramentas compactas, que devolvem só o próximo item e os campos necessários.
+- **A lista de ferramentas entra em toda chamada.** Expor 30 tools a um agent cobra tokens em cada ida ao modelo. Filtrar por `toolNames` é tanto controle de permissão quanto economia.
+
+### A camada de decisão: três papéis, não um modelo
+
+Nem todo pedido vai para o mesmo lugar. Os `ModelConfig` apontam para um roteador semântico, que escolhe o destino por regra de prioridade antes de a chamada chegar a uma GPU.
+
+| Papel | Quem atende | Para quê | Limite conhecido |
+|---|---|---|---|
+| Executor | modelo local 35B-A3B na GPU de 24 GB | o trabalho normal dos agents | contexto por slot; prompts grandes estouram |
+| Planejador | modelo local menor, em outra GPU | classificar e planejar antes de agir | 1 slot e cerca de 14 tokens/s: fila fácil |
+| Rota pública | API de um modelo comercial | contexto muito grande e pedidos difíceis | cota e dependência externa |
+
+A regra de prioridade vem antes do modelo: pedido com padrão de segredo nunca sai para a API pública; contexto acima de um limiar vai para a rota de contexto grande; o padrão é local. Essa é a parte mais interessante de operar IA em casa, e é o post 2 inteiro — aqui fica só a posição dela no pipeline.
+
+O que aprendi montando esta camada: **a plataforma de agents é a parte fácil**. O que dá trabalho é a borda — contexto por slot, timeout coerente com a velocidade real do modelo, e o que fazer quando a GPU está desligada.
 
 ## Como reproduzir
 

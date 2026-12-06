@@ -2,7 +2,7 @@
 title: "16 declarative agents in 0.7 GiB: kagent 1.0 on self-hosted Kubernetes"
 lang: en
 permalink: /en/2026/12/05/kagent-kubernetes-self-hosted/
-description: "An agent platform in a home lab, measured: 8 CRDs, 16 agents versioned in Git, 10 MCP servers, 13 schedules, 0.7 GiB and 50 millicores at rest, and 26.5 to 33.6 s per invocation on a local model."
+description: "Experimenting with kagent 1.0 in a home lab: the full agent pipeline (trigger, MCP tools, decision layer and human gates) and the measured cost — 0.7 GiB at rest and 26.5 to 33.6 s per invocation on a local model."
 resumo: "What a GitOps-operated agent platform looks like: the 8 kagent 1.0 CRDs, a minimal Agent in YAML, how MCP servers plug in, and the measured cost — 0.7 GiB in the namespace and about 30 s per invocation on a local model."
 image: /assets/img/kagent-kubernetes-self-hosted/cover-en.png
 ---
@@ -11,9 +11,9 @@ image: /assets/img/kagent-kubernetes-self-hosted/cover-en.png
 
 <p class="status"><span class="pill">AGENTS series · post 1 of 7</span> <span>kagent 1.0.0 · measured on 5 December 2026</span></p>
 
-<p class="lead">What does it cost, in memory and in seconds, to run an AI agent platform inside your own cluster? In my lab it is 16 agents declared in Git, served by a local model, inside <strong>0.7 GiB</strong> of memory at rest — and each full invocation takes about <strong>30 s</strong>. This post is the map of the platform: the objects, how they reference each other, and what you need to repeat it.</p>
+<p class="lead">What does it cost, in memory and in seconds, to run an AI agent platform inside your own cluster? In my lab it is 16 agents declared in Git, served by a local model, inside <strong>0.7 GiB</strong> of memory at rest — and each full invocation takes about <strong>30 s</strong>. This post is the write-up of that experiment: the whole pipeline, from trigger to pull request, and what it costs in resources and in time.</p>
 
-This is a lab, not production: a single-node cluster, a consumer GPU and no availability guarantee. It is the first post in the series and it works as the glossary for the rest: `Agent`, `ModelConfig`, `RemoteMCPServer`, harness and schedule appear here with the definition the other posts will use.
+This is a lab, not production: a single-node cluster, a consumer GPU, no availability guarantee and a tool I have only been experimenting with for a few weeks. It is the first post in the series and it works as the glossary for the rest: `Agent`, `ModelConfig`, `RemoteMCPServer`, harness and schedule appear here with the definition the other posts will use.
 
 <div class="toc-box" markdown="1">
 <strong>In this post</strong>
@@ -159,6 +159,123 @@ And here is the honest limit of the GitOps promise: **a schedule is not a Kubern
 - five Kubernetes CronJobs cover what does not belong in an agent (deterministic collection, item promotion), and those are declarative.
 
 I would rather say this than sell a 100% declarative platform that does not exist.
+
+## The full pipeline: from trigger to effect
+
+The objects explain the configuration, not the behaviour. In practice the lab has five layers: **what triggers**, **who thinks**, **what it may touch**, **which model answers** and **what changes in the world**. The diagram below is the real design, with roles instead of internal names.
+
+<pre class="mermaid">
+flowchart TB
+  subgraph G["1 · trigger"]
+    S["kagent schedule (10 active)"]
+    C["Kubernetes CronJob (5, deterministic)"]
+    E["event: monitoring alert"]
+    H1["human: comment or approval"]
+  end
+  subgraph A["2 · agents (16, declared in Git)"]
+    TR["triage: request becomes a spec"]
+    EX["execution: applies what was approved"]
+    AU["audit: approve, wait or manual"]
+    DG["diagnosis: analyses what failed"]
+  end
+  subgraph F["3 · tools (10 MCP servers)"]
+    MT["tracker: read item, comment, change state"]
+    MG["git: open a PR on its own branch"]
+    MO["observability: metrics and alerts"]
+    MR["notes index: semantic search"]
+    MK["cluster: read resources"]
+    MS["SSH playbook with a fixed command"]
+  end
+  subgraph M["4 · decision (models)"]
+    RO["semantic router (priority rules)"]
+    L1["local executor 35B-A3B"]
+    L2["local planner"]
+    PU["public model (API)"]
+  end
+  subgraph O["5 · effect"]
+    PR["pull request on an agent branch"]
+    ES["new item state"]
+    EV["comment with evidence"]
+    GA["GitOps applies to the cluster"]
+  end
+  S --> A
+  C --> MT
+  E --> MT
+  H1 --> A
+  TR --> MT
+  TR --> MR
+  AU --> MT
+  DG --> MO
+  EX --> MG
+  EX --> MK
+  EX --> MS
+  A --> RO
+  RO --> L1
+  RO --> L2
+  RO --> PU
+  MT --> ES
+  MT --> EV
+  MG --> PR
+  PR --> H2["human: reviews and merges"]
+  H2 --> GA
+  ES --> H1
+  classDef foco fill:#FDF0E7,stroke:#DD8452,color:#0F1B2D
+  class H1,H2 foco
+</pre>
+
+Two orange nodes in the diagram: those are the **two human gates**. No agent approves a request and no agent merges. All an execution agent can do on its own is open a pull request on its own branch, under allowed paths; the cluster only changes after a person accepts it.
+
+### How an agent is triggered
+
+| Trigger | Who fires it | Example here | Frequency |
+|---|---|---|---|
+| kagent schedule | kagent itself, from its database | request triage, execution, audit | every 5 minutes up to weekly |
+| Kubernetes CronJob | the cluster | collecting pending updates, promoting items by policy | daily and every 5 minutes |
+| Event | the monitoring alert receiver, which creates an item | disk alert or a service going down | when it happens |
+| Human | a reply in the tracker | a new request, an approval, an answer to the agent's question | on demand |
+
+The important reading: **an agent is not a process sitting there waiting**. There is no pod per agent. A trigger creates a session, the session runs in an ephemeral sandbox and dies. That is why 16 agents cost 0 MiB at rest and the fixed cost lives in the tool servers.
+
+The split between agent schedules and CronJobs is also a design decision, not an accident: anything that is a **fixed rule** (maintenance window, items-per-day cap, deduplication) went into deterministic code, in a CronJob. Anything that needs **interpretation** (reading a free-text request, writing a spec, diagnosing a failure) went into an agent. That boundary is the subject of post 6.
+
+### What happens inside one run
+
+<pre class="mermaid">
+sequenceDiagram
+  participant S as trigger
+  participant K as controller
+  participant H as harness (sandbox)
+  participant M as model
+  participant T as MCP server
+  S->>K: fires the run
+  K->>H: creates the session (prompt + allowed tool list)
+  H->>M: messages + tool schemas
+  M-->>H: "call search_notes(...)"
+  H->>T: HTTP with the instance token
+  T-->>H: compact result
+  H->>M: tool result
+  M-->>H: final answer
+  H-->>K: transcript, state and cost
+</pre>
+
+That is three to four round trips to the model per run, and that is where the measured 26.5 to 33.6 s go. Two practical consequences that only show up once you build it:
+
+- **A tool must return little.** A tool that lists the whole tracker blows past the inference slot's context. I replaced generic calls with compact tools that return only the next item and the fields needed.
+- **The tool list rides along on every call.** Exposing 30 tools to an agent costs tokens on each round trip. Filtering with `toolNames` is both a permission control and a cost control.
+
+### The decision layer: three roles, not one model
+
+Not every request goes to the same place. The `ModelConfig` objects point at a semantic router, which picks the destination by priority rules before the call ever reaches a GPU.
+
+| Role | Served by | For what | Known limit |
+|---|---|---|---|
+| Executor | local 35B-A3B model on the 24 GB GPU | the agents' normal work | per-slot context; large prompts overflow |
+| Planner | smaller local model on another GPU | classify and plan before acting | 1 slot and about 14 tokens/s: queues easily |
+| Public route | a commercial model's API | very large context and hard requests | quota and an external dependency |
+
+The priority rule comes before the model: a request matching a secret pattern never leaves for the public API; context above a threshold goes to the large-context route; the default is local. This is the most interesting part of running AI at home, and it is the whole of post 2 — here it only gets its position in the pipeline.
+
+What I learned building this layer: **the agent platform is the easy part**. The work is at the edges — context per slot, timeouts that match the model's real speed, and what to do when the GPU is switched off.
 
 ## How to reproduce
 
