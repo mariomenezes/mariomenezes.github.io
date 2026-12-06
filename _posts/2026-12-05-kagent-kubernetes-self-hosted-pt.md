@@ -186,7 +186,7 @@ Prefiro dizer isso do que vender uma plataforma 100% declarativa que não existe
 
 <figure class="fig wide">
 <img src="{{ '/assets/img/kagent-kubernetes-self-hosted/operacao-pt.gif' | relative_url }}" alt="Animação do caminho de uma operação: o gatilho (schedule, alerta ou pedido) ativa o agent; o agent chama o roteador de modelos, que manda o pedido para o modelo local de 35B na GPU de casa ou, em contexto grande, para o modelo público; o agent usa as ferramentas (tracker, leitura do cluster, playbook SSH com snapshot, upgrade e rollback); a mudança sai como pull request; o humano aprova e dá merge; o GitOps aplica e o agent verifica e fecha o item." loading="lazy">
-<figcaption>O caminho completo de uma operação, passo a passo. O que olhar: o único nó em vermelho é o humano, e nada chega ao cluster sem passar por ele. <a href="{{ '/assets/img/kagent-kubernetes-self-hosted/cover-anim-pt.png' | relative_url }}">Versão estática</a>.</figcaption>
+<figcaption>O caminho completo de uma operação, passo a passo. O que olhar: o único nó em vermelho é o humano, e nada chega ao cluster sem passar por ele. <a href="{{ '/assets/img/kagent-kubernetes-self-hosted/operacao-estatica-pt.png' | relative_url }}">Versão estática</a>.</figcaption>
 </figure>
 
 Os objetos explicam a configuração, não o funcionamento. Na prática o laboratório tem cinco camadas: **o que aciona**, **quem pensa**, **o que ele pode tocar**, **qual modelo responde** e **o que muda no mundo**. O diagrama abaixo é o desenho real, com os papéis em vez dos nomes internos.

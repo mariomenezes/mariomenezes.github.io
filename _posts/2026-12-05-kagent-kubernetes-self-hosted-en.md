@@ -186,7 +186,7 @@ I would rather say this than sell a 100% declarative platform that does not exis
 
 <figure class="fig wide">
 <img src="{{ '/assets/img/kagent-kubernetes-self-hosted/operacao-en.gif' | relative_url }}" alt="Animation of one operation's path: the trigger (schedule, alert or request) activates the agent; the agent calls the model router, which sends the request to the local 35B model on the home GPU or, for large context, to the public model; the agent uses its tools (tracker, read-only cluster access, SSH playbook with snapshot, upgrade and rollback); the change leaves as a pull request; the human approves and merges; GitOps applies it and the agent verifies and closes the item." loading="lazy">
-<figcaption>The full path of one operation, step by step. What to look at: the only red node is the human, and nothing reaches the cluster without passing through it. <a href="{{ '/assets/img/kagent-kubernetes-self-hosted/cover-anim-en.png' | relative_url }}">Static version</a>.</figcaption>
+<figcaption>The full path of one operation, step by step. What to look at: the only red node is the human, and nothing reaches the cluster without passing through it. <a href="{{ '/assets/img/kagent-kubernetes-self-hosted/operacao-estatica-en.png' | relative_url }}">Static version</a>.</figcaption>
 </figure>
 
 The objects explain the configuration, not the behaviour. In practice the lab has five layers: **what triggers**, **who thinks**, **what it may touch**, **which model answers** and **what changes in the world**. The diagram below is the real design, with roles instead of internal names.

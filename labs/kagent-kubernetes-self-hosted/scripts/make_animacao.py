@@ -188,7 +188,7 @@ def animar(lang):
     anim.save(caminho, writer=PillowWriter(fps=7))
     quadro(total - 1)
     legenda.set_text(t["passos"][-1][2])
-    fig.savefig(os.path.join(OUT, f"cover-anim-{lang}.png"), facecolor=FUNDO, dpi=100)
+    fig.savefig(os.path.join(OUT, f"operacao-estatica-{lang}.png"), facecolor=FUNDO, dpi=100)
     plt.close(fig)
     print(caminho, os.path.getsize(caminho) // 1024, "KiB")
 
