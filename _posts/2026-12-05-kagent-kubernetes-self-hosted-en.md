@@ -13,7 +13,9 @@ image: /assets/img/kagent-kubernetes-self-hosted/cover-en.png
 
 <p class="lead">What does it cost, in memory and in seconds, to run an AI agent platform inside your own cluster? In my lab it is 16 agents declared in Git, served by a local model, inside <strong>0.7 GiB</strong> of memory at rest — and each full invocation takes about <strong>30 s</strong>. This post is the write-up of that experiment: the whole pipeline, from trigger to pull request, and what it costs in resources and in time.</p>
 
-This is a lab, not production: a single-node cluster, a consumer GPU, no availability guarantee and a tool I have only been experimenting with for a few weeks. It is the first post in the series and it works as the glossary for the rest: `Agent`, `ModelConfig`, `RemoteMCPServer`, harness and schedule appear here with the definition the other posts will use.
+This is a lab, not production: a single-node cluster, a consumer GPU, no availability guarantee and a tool I have only been experimenting with for a few weeks.
+
+**Who this is for:** after reading, someone who already runs Kubernetes can stand up an agent platform on their own cluster, wire it to a local model, give an agent tools under a restricted permission, and know in advance what it costs in memory and in seconds — and where it will break. It is the first post in the series and it works as the glossary for the rest: `Agent`, `ModelConfig`, `RemoteMCPServer`, harness and schedule appear here with the definition the other posts will use.
 
 <div class="toc-box" markdown="1">
 <strong>In this post</strong>
@@ -413,6 +415,56 @@ In practice, 90% of problems surface as one of these conditions being `False`:
 
 That last row is the most useful finding for anyone building this: the platform does **not** degrade gracefully when the model goes away. It fails fast and retries at the next scheduled time. In my numbers that produced hundreds of destination-less requests in one afternoon, and it is the reason this post publishes no success rate.
 
+### The output you will actually see
+
+Three of these failures share one symptom — "the agent stopped working" — and produce different output. It pays to recognise each one.
+
+**1. External MCP referenced by IP.** The MCP object is accepted, the agent is not:
+
+```text
+$ kubectl get remotemcpserver notes-rag -o jsonpath='{.status.conditions[*].type}={..status}'
+Accepted=True
+
+$ kubectl get agent runbook-lookup \
+    -o jsonpath='{range .status.conditions[*]}{.type}={.status} {end}'
+Accepted=True EgressPoliciesApplied=True ResolvedRefs=True Compatible=False Ready=False
+
+$ kubectl get agent runbook-lookup -o jsonpath='{.status.conditions[?(@.type=="Compatible")].message}'
+invalid egress origin "203.0.113.10:8080": expected a DNS name
+```
+
+The trap is the first line: the MCP server is green. Anyone looking only at it concludes the problem is in the agent.
+
+**2. New ConfigMap, old code.** After regenerating the ConfigMap of an MCP I wrote myself, the pod keeps the previous version, because it reads the script only at startup. The check is to compare what is in the ConfigMap with what is running:
+
+```bash
+kubectl get cm notes-rag-src -o jsonpath='{.data.server\.py}' | grep -c "new_tool_name"   # 1
+kubectl exec deploy/notes-rag -- grep -c "new_tool_name" /app/server.py                   # 0
+kubectl rollout restart deploy/notes-rag
+```
+
+**3. Model server switched off.** The agent's conditions stay `True` — this is not a configuration problem — and the run dies after a few seconds:
+
+```text
+A2A task TASK_STATE_FAILED
+```
+
+This is the most annoying failure to diagnose precisely because Kubernetes says everything is fine. The alert has to live on the model side, not on the cluster side.
+
+## What I gained and what I paid
+
+Trading loose agents for cluster objects is not pure upside. What actually changed, measured or observed in this lab:
+
+| Gain | Price |
+|---|---|
+| `git log` becomes the history of agent behaviour changes | the edit cycle slows down: commit, reconciliation, `rollout restart` for an MCP |
+| Per-tool permission (`toolNames`) and per-agent egress | more objects to keep in sync; most breakage is a reference or an egress rule |
+| Small, predictable fixed cost (0.7 GiB in the namespace) | every new tool is a permanent pod: tools already cost more than the platform |
+| Isolated execution in an ephemeral sandbox, no per-agent process | tens of seconds of latency, which rules out interactive use |
+| Local model: data stays home, no per-token billing | the cluster depends on a GPU that is not always on, and fails fast when it is not |
+
+I did not compare this against managed agent services or a hand-written orchestrator: I ran neither in this environment. The honest comparison available is against what I had before — scripts on different machines — and in that comparison the traceability gain paid for the latency cost.
+
 ## Limits
 
 - Every CPU and memory number is a **single reading** between 19:30 and 20:00 on 2026-12-05, not an average or a peak. Proper sizing would need time series.
@@ -422,6 +474,16 @@ That last row is the most useful finding for anyone building this: the platform 
 - I also do not measure cost per task, nor compare against third-party hosted agents.
 - I did not evaluate sandbox isolation: I use gVisor by default and have not tested escape.
 - Single version: kagent 1.0.0. Nothing here was validated on another version or on a multi-node cluster.
+
+## Conclusion and next step
+
+A declarative agent platform fits comfortably on a modest node: 0.7 GiB and 50 millicores for 16 agents, 10 tool servers and all the control plane. What costs is the model — about 30 s per invocation — and that is what decides the kind of work worth delegating: periodic tasks, yes; interaction, no.
+
+If you are going to repeat this, take the shortest path first: one agent, one MCP server, one local model. The first near-certain error is egress with a literal IP; the second is forgetting the `rollout restart` after changing a tool.
+
+The next post in the series opens the layer left out here: how the router decides, per request, between the local GPU and the public API, and what that costs in latency and quota.
+
+If you run agents at home, I have a genuine question: has anyone found a way to version the schedules along with everything else, without the out-of-band JSON workaround?
 
 ## Material to reproduce
 

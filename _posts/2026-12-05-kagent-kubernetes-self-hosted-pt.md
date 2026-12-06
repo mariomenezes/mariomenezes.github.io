@@ -13,7 +13,9 @@ image: /assets/img/kagent-kubernetes-self-hosted/cover-pt.png
 
 <p class="lead">Quanto custa, em memória e em segundos, manter uma plataforma de agents de IA rodando no próprio cluster? No meu laboratório são 16 agents declarados em Git, servidos por um modelo local, dentro de <strong>0,7 GiB</strong> de memória em repouso — e cada invocação completa leva cerca de <strong>30 s</strong>. Este post é o relato desse experimento: o pipeline inteiro, do gatilho ao pull request, e o que custa em recursos e em tempo.</p>
 
-Isto é laboratório, não produção: um cluster de nó único, uma GPU doméstica, nenhuma garantia de disponibilidade e uma ferramenta que estou experimentando há poucas semanas. Este é o primeiro post da série e serve de glossário para os próximos: `Agent`, `ModelConfig`, `RemoteMCPServer`, harness e schedule aparecem aqui com a definição que os outros posts vão usar.
+Isto é laboratório, não produção: um cluster de nó único, uma GPU doméstica, nenhuma garantia de disponibilidade e uma ferramenta que estou experimentando há poucas semanas.
+
+**Para quem é:** depois de ler, uma pessoa que já opera Kubernetes consegue subir uma plataforma de agents no próprio cluster, ligá-la a um modelo local, dar ferramentas a um agent com permissão restrita e saber de antemão quanto isso custa em memória e em segundos — e onde ela vai travar. Este é o primeiro post da série e serve de glossário para os próximos: `Agent`, `ModelConfig`, `RemoteMCPServer`, harness e schedule aparecem aqui com a definição que os outros posts vão usar.
 
 <div class="toc-box" markdown="1">
 <strong>Neste post</strong>
@@ -413,6 +415,56 @@ Na prática, 90% dos problemas aparecem como uma dessas condições em `False`:
 
 A última linha é o achado mais útil para quem for montar isso: a plataforma **não** degrada graciosamente quando o modelo sai do ar. Ela falha rápido e repete no próximo horário. Nos meus números, isso produziu centenas de requisições sem destino em uma tarde, e é a razão pela qual este post não publica taxa de sucesso.
 
+### As saídas que você vai ver
+
+Três desses erros têm sintoma parecido — "o agent parou de funcionar" — e saída diferente. Vale reconhecer cada uma.
+
+**1. MCP externo referenciado por IP.** O objeto do MCP é aceito, o agent não:
+
+```text
+$ kubectl get remotemcpserver notas-rag -o jsonpath='{.status.conditions[*].type}={..status}'
+Accepted=True
+
+$ kubectl get agent runbook-consulta \
+    -o jsonpath='{range .status.conditions[*]}{.type}={.status} {end}'
+Accepted=True EgressPoliciesApplied=True ResolvedRefs=True Compatible=False Ready=False
+
+$ kubectl get agent runbook-consulta -o jsonpath='{.status.conditions[?(@.type=="Compatible")].message}'
+invalid egress origin "203.0.113.10:8080": expected a DNS name
+```
+
+A armadilha é a primeira linha: o servidor MCP fica verde. Quem olha só para ele conclui que o problema está no agent.
+
+**2. ConfigMap novo, código velho.** Depois de regenerar o ConfigMap de um MCP escrito por mim, o pod continua com a versão anterior, porque lê o script só ao iniciar. A verificação é comparar o que está no ConfigMap com o que está rodando:
+
+```bash
+kubectl get cm notas-rag-src -o jsonpath='{.data.server\.py}' | grep -c "nome_da_tool_nova"   # 1
+kubectl exec deploy/notas-rag -- grep -c "nome_da_tool_nova" /app/server.py                   # 0
+kubectl rollout restart deploy/notas-rag
+```
+
+**3. Servidor de modelos desligado.** As condições do agent continuam todas em `True` — não é problema de configuração — e a execução morre depois de poucos segundos:
+
+```text
+A2A task TASK_STATE_FAILED
+```
+
+Esse é o modo de falha mais chato de diagnosticar justamente porque o Kubernetes diz que está tudo bem. O alarme precisa ser do lado do modelo, não do lado do cluster.
+
+## O que ganhei e o que perdi
+
+Trocar agents soltos por objetos do cluster não é só ganho. O que mudou de verdade, medido ou observado neste laboratório:
+
+| Ganho | Preço |
+|---|---|
+| `git log` vira o histórico de mudanças de comportamento dos agents | o ciclo de edição fica mais lento: commit, reconciliação, `rollout restart` quando é MCP |
+| Permissão por ferramenta (`toolNames`) e egress por agent | mais objetos para manter em sincronia; a maior parte das quebras é de referência ou egress |
+| Custo fixo pequeno e previsível (0,7 GiB no namespace) | cada ferramenta nova é um pod permanente: as ferramentas já custam mais que a plataforma |
+| Execução isolada em sandbox efêmero, sem processo por agent | latência de dezenas de segundos, o que exclui uso interativo |
+| Modelo local: dado não sai de casa, sem cobrança por token | o cluster depende de uma GPU que nem sempre está ligada, e falha rápido quando ela não está |
+
+Não comparei isto com serviços de agents gerenciados nem com um orquestrador escrito à mão: não rodei nenhum dos dois neste ambiente. A comparação honesta disponível é contra o que eu tinha antes — scripts em máquinas diferentes — e nessa comparação o ganho de rastreabilidade pagou o custo de latência.
+
 ## Limites
 
 - Todos os números de CPU e memória são **leitura instantânea** entre 19:30 e 20:00 de 2026-12-05, não média nem pico. Para dimensionar de verdade, faltam séries no tempo.
@@ -422,6 +474,16 @@ A última linha é o achado mais útil para quem for montar isso: a plataforma *
 - Também não meço custo por tarefa, nem comparo com agents hospedados por terceiros.
 - Não avaliei o isolamento do sandbox: uso gVisor por padrão e não testei fuga.
 - Versão única: kagent 1.0.0. Nada aqui foi validado em outra versão nem em cluster de múltiplos nós.
+
+## Conclusão e próximo passo
+
+Uma plataforma de agents declarativa cabe folgada em um nó modesto: 0,7 GiB e 50 milicores para 16 agents, 10 servidores de ferramentas e todo o controle. O que custa é o modelo — cerca de 30 s por invocação — e é isso que define o tipo de trabalho que faz sentido delegar: tarefa periódica, sim; interação, não.
+
+Se for repetir, comece pelo caminho mais curto: um agent, um servidor MCP e um modelo local. O primeiro erro quase certo é o egress com IP literal; o segundo é esquecer o `rollout restart` depois de mudar uma ferramenta.
+
+O próximo post da série abre a camada que ficou de fora aqui: como o roteador decide, por requisição, entre a GPU local e a API pública, e o que isso custa em latência e em cota.
+
+Se você está rodando agents em casa, tenho uma pergunta genuína: alguém encontrou uma forma de versionar os agendamentos junto com o resto, sem a gambiarra do JSON aplicado por fora?
 
 ## Material para reproduzir
 
