@@ -1,0 +1,13 @@
+# MCP HTTP (streamable) com token em Secret, acessado por nome DNS.
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata: {name: meu-mcp, namespace: kagent}
+spec:
+  description: "Exemplo de MCP externo ao cluster (somente leitura)"
+  protocol: STREAMABLE_HTTP
+  terminateOnClose: true
+  timeout: 60s
+  url: http://meu-mcp.kagent.svc.cluster.local:8710/mcp
+  headersFrom:
+  - name: Authorization
+    valueFrom: {type: Secret, name: meu-mcp-auth, key: authorization}   # valor: "Bearer <TOKEN>"

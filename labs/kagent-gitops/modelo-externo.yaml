@@ -1,0 +1,20 @@
+# Service sem selector + EndpointSlice: aponta o cluster para um servidor de modelo FORA do cluster.
+# O kagent exige nome DNS na origem de egress; IP literal na URL deixa o agent Compatible=False.
+apiVersion: v1
+kind: Service
+metadata: {name: llm-local, namespace: kagent}
+spec:
+  ports: [{port: 8081, targetPort: 8081}]
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: llm-local-1
+  namespace: kagent
+  labels: {kubernetes.io/service-name: llm-local}
+addressType: IPv4
+endpoints:
+- addresses: ["<IP_DO_SERVIDOR_DE_MODELO>"]
+  conditions: {}
+ports:
+- {name: '', port: 8081, protocol: TCP}

@@ -1,0 +1,42 @@
+# ApplicationSet no cluster hub (ArgoCD) que instala kagent e o Substrate no cluster de agents.
+# A ordem importa: CRDs (wave 0) -> podcert (1) -> substrate (2) -> atelet (3) -> kagent (4).
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: agents-helm
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+  - list:
+      elements:
+      - {name: kagent-crds,       chart: kagent-crds,       ns: kagent,                           repo: "ghcr.io/kagent-dev/kagent/helm",     wave: "0"}
+      - {name: substrate-crds,    chart: substrate-crds,    ns: ate-system,                       repo: "ghcr.io/kagent-dev/substrate/helm",  wave: "0"}
+      - {name: substrate-podcert, chart: substrate-podcert, ns: podcertificate-controller-system, repo: "ghcr.io/kagent-dev/substrate/helm",  wave: "1"}
+      - {name: substrate,         chart: substrate,         ns: ate-system,                       repo: "ghcr.io/kagent-dev/substrate/helm",  wave: "2"}
+      - {name: substrate-atelet,  chart: substrate-atelet,  ns: ate-system,                       repo: "ghcr.io/kagent-dev/substrate/helm",  wave: "3"}
+      - {name: kagent,            chart: kagent,            ns: kagent,                           repo: "ghcr.io/kagent-dev/kagent/helm",     wave: "4"}
+  template:
+    metadata:
+      name: "agents-{{.name}}"
+      annotations:
+        argocd.argoproj.io/sync-wave: "{{.wave}}"
+    spec:
+      project: default
+      destination:
+        namespace: "{{.ns}}"
+        server: "<URL_DO_CLUSTER_DE_AGENTS>"
+      sources:
+      - chart: "{{.chart}}"
+        repoURL: "{{.repo}}"
+        targetRevision: "1.0.0"
+        helm:
+          releaseName: "{{.name}}"
+          valueFiles: ["$values/clusters/agents/helm/{{.name}}.values.yaml"]
+      - repoURL: "<REPO_GITOPS>"
+        targetRevision: main
+        ref: values
+      syncPolicy:
+        automated: {prune: false, selfHeal: true}
+        syncOptions: ["CreateNamespace=true", "ServerSideApply=true"]

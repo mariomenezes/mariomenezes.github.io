@@ -1,0 +1,25 @@
+# clusters/agents/helm/kagent.values.yaml (trecho relevante)
+config:
+  substrate:
+    apiEndpoint: dns:///api.ate-system.svc:443
+    routerUrl: https://atenet-router.ate-system.svc:443
+controller:
+  substrateClientCertificate:
+    enabled: true
+providers:
+  default: openAI
+  openAI:
+    provider: OpenAI
+    model: <MODELO_LOCAL>                 # nome que o servidor local expoe (ex.: Qwen3.6-35B)
+    apiKeySecretRef: kagent-openai        # Secret com a chave (qualquer valor se o servidor local nao exige)
+    apiKeySecretKey: OPENAI_API_KEY
+    config:
+      baseUrl: http://<SERVICO_DO_MODELO>.kagent.svc.cluster.local:8081/v1
+      timeout: 900                        # segundos; modelo local com contexto longo precisa de folga
+substrateWorkerPool:
+  create: true
+  workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.0   # sandbox gVisor (padrao)
+kagent-tools:
+  enabled: true
+  rbac:
+    readOnly: true

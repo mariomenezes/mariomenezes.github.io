@@ -1,0 +1,12 @@
+{
+  "agent": {"namespace": "kagent", "name": "analista"},
+  "request_id": "analista-semanal-1",
+  "config": {
+    "name": "analista-semanal",
+    "schedule": "0 8 * * 1",
+    "time_zone": "America/Sao_Paulo",
+    "paused": false,
+    "execution_timeout": "1800s",
+    "prompt": "Run your weekly review following your instructions."
+  }
+}
