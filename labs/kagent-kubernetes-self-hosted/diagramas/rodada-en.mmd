@@ -1,0 +1,15 @@
+sequenceDiagram
+  participant S as trigger
+  participant K as controller
+  participant H as harness (sandbox)
+  participant M as model
+  participant T as MCP server
+  S->>K: fires the run
+  K->>H: creates the session (prompt + allowed tool list)
+  H->>M: messages + tool schemas
+  M-->>H: "call search_notes(...)"
+  H->>T: HTTP with the instance token
+  T-->>H: compact result
+  H->>M: tool result
+  M-->>H: final answer
+  H-->>K: transcript, state and cost

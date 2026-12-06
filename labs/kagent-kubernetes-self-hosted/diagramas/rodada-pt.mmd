@@ -1,0 +1,15 @@
+sequenceDiagram
+  participant S as gatilho
+  participant K as controller
+  participant H as harness (sandbox)
+  participant M as modelo
+  participant T as servidor MCP
+  S->>K: dispara a execução
+  K->>H: cria a sessão (prompt + lista de ferramentas permitidas)
+  H->>M: mensagens + esquema das ferramentas
+  M-->>H: "chame search_notes(...)"
+  H->>T: HTTP com token da instância
+  T-->>H: resultado compacto
+  H->>M: resultado da ferramenta
+  M-->>H: resposta final
+  H-->>K: transcrição, estado e custo
