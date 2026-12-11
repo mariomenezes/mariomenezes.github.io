@@ -35,18 +35,18 @@ image: /assets/img/langgraph-agents-homelab/cover-en.png
 
 ## The problem was not the model, it was where the logic lived
 
-The lab runs Proxmox, two small Kubernetes clusters and kagent, which fires LLM sessions on a schedule. The agents talk to a task tracker (which doubles as queue and human interface) and to a set of MCP servers exposing tools: query metrics, read the repository, open a pull request, check containers.
+The lab runs Proxmox, two small Kubernetes clusters and kagent, which fires LLM sessions on a schedule. The agents talk to Plane, an open-source task-management tool that doubles as queue and human interface, and to a set of MCP servers exposing tools: query metrics, read the repository, open a pull request, check containers.
 
 It worked. The discomfort was structural: **any workflow with more than two steps became a paragraph of instructions**. The request-triage agent, for instance, had a prompt with six numbered steps, including a "step zero" that closed the previous run's cycle. If the model skipped step zero, nothing happened — no error, no red log. Just a request stuck forever.
 
 Three practical consequences:
 
 1. **No resume.** A session interrupted midway left the item stuck. Another process noticed an hour later and pushed it to a waiting state.
-2. **State rebuilt every time.** Since only the tracker held the situation, each run re-read comments to figure out where it was. That burns context — and the local model has a low ceiling.
+2. **State rebuilt every time.** Since only Plane held the situation, each run re-read comments to figure out where it was. That burns context — and the local model has a low ceiling.
 3. **No review.** Whatever the model wrote went straight to the item. There was no second opinion before publishing.
 
 ![Before and after: on the left, an agent with six steps written as prose in the prompt; on the right, a graph with separate nodes, MCPs called from code and state in a checkpointer]({{ "/assets/img/langgraph-agents-homelab/antes-depois-en.svg" | relative_url }})
-*Figure 1. What moved. On the left, the state machine lives in the prompt and the only state is the tracker. On the right, each step is a node, tools are called from code, and state has somewhere to live.*
+*Figure 1. What moved. On the left, the state machine lives in the prompt and the only state is Plane. On the right, each step is a node, tools are called from code, and state has somewhere to live.*
 
 ## The inversion: the LLM stopped choosing tools
 
@@ -82,7 +82,7 @@ When information is missing that only a human can supply, the flow neither fails
 
 I tested it in the crudest way possible: started a run up to the pause, **deleted the pod**, waited for the new one and queried the state. The pending question was there, and the answer drove the run to completion down the correct branch.
 
-For the scheduled flow I turned the `interrupt` off, deliberately: the questions stay in the tracker and the item comes back naturally on the next round once the human replies. Leaving suspended threads behind on every scheduled run would trade one problem for another.
+For the scheduled flow I turned the `interrupt` off, deliberately: the questions stay in Plane and the item comes back naturally on the next round once the human replies. Leaving suspended threads behind on every scheduled run would trade one problem for another.
 
 ## The platform that had to exist first
 
@@ -128,7 +128,7 @@ Two mistakes of mine along the way: I counted tables only in the default schema 
 
 **No, and it matters not to oversell that.** All three flows are still clock-driven: one in the morning, one weekly, one hourly during business hours. The trigger is a Job making an HTTP request to the service.
 
-What changed is the **prerequisite**. Clock-driven automation is the only option when a run has nowhere to keep state: if you cannot resume, you cannot react to an event midway — you can only start over. With durable state keyed by work item, the trigger becomes a detail: an alert webhook, a pull-request merge or a reply in the tracker can drive the same graph, including resuming a paused run.
+What changed is the **prerequisite**. Clock-driven automation is the only option when a run has nowhere to keep state: if you cannot resume, you cannot react to an event midway — you can only start over. With durable state keyed by work item, the trigger becomes a detail: an alert webhook, a pull-request merge or a reply in Plane can drive the same graph, including resuming a paused run.
 
 The distance between "runs at 07:30" and "runs when the alert fires" becomes a line of configuration rather than a redesign. But today it is still a clock.
 
