@@ -1,8 +1,8 @@
 ---
-title: "Tirei a máquina de estados do prompt: migrando agents de homelab para LangGraph"
+title: "LangGraph no lugar de agents: tirei a máquina de estados do prompt em três automações do homelab"
 lang: pt-BR
 permalink: /pt/2026/12/10/langgraph-agents-homelab/
-description: "Três automações que viviam dentro de um prompt viraram grafos com estado durável, revisão automática e parada para aprovação humana. O que melhorou, o que quebrou e por que ainda não é orientado a eventos."
+description: "Três automações do meu homelab deixaram de ser agents e viraram grafos do LangGraph: o código escolhe as ferramentas, o estado é durável e o fluxo para para eu aprovar. O que melhorou, o que quebrou e por que ainda não é orientado a eventos."
 image: /assets/img/langgraph-agents-homelab/cover-pt.png
 ---
 
@@ -10,7 +10,7 @@ image: /assets/img/langgraph-agents-homelab/cover-pt.png
 
 <p class="status"><span class="pill">Série AGENTS · post 9 (LangGraph)</span> <span>LangGraph 1.3 · kagent 1.0.0 · trabalho de 10 de dezembro de 2026</span></p>
 
-<p class="lead">Meu homelab tem vinte agents de LLM, e cada um guarda a própria máquina de estados dentro do prompt, escrita em português mesmo, em passos numerados. Migrei três deles para grafos do LangGraph em um dia. O maior ganho foi a ordem dos passos parar de depender de o modelo obedecer.</p>
+<p class="lead">Meu homelab tem vinte agents de LLM, e cada um guarda a própria máquina de estados dentro do prompt, em passos numerados. Reescrevi três deles como grafos do LangGraph, e no caminho eles deixaram de ser agents: quem escolhe as ferramentas agora é o código, e o modelo só escreve texto. O maior ganho foi a ordem dos passos parar de depender de o modelo obedecer.</p>
 
 <div class="key" markdown="1">
 **Em resumo**
@@ -24,7 +24,7 @@ image: /assets/img/langgraph-agents-homelab/cover-pt.png
 </div>
 
 <div class="tiles">
-<div class="tile"><div class="tile-value">3 de 20</div><div class="tile-label">fluxos migrados; os outros 17 seguem como agents</div></div>
+<div class="tile"><div class="tile-value">3 de 20</div><div class="tile-label">automações reescritas como grafo; os outros 17 seguem agents</div></div>
 <div class="tile"><div class="tile-value">10/10</div><div class="tile-label">fontes coletadas em paralelo no resumo diário</div></div>
 <div class="tile foco"><div class="tile-value">1</div><div class="tile-label">item falso aberto por erro de cálculo meu, no primeiro dia</div></div>
 <div class="tile neutro"><div class="tile-value">0</div><div class="tile-label">erros ao restaurar os dois bancos a partir do backup</div></div>
@@ -33,7 +33,7 @@ image: /assets/img/langgraph-agents-homelab/cover-pt.png
 * TOC
 {:toc}
 
-## O problema não era o modelo, era onde a lógica estava
+## O problema não era o modelo, era onde a decisão estava
 
 O laboratório tem Proxmox, dois clusters Kubernetes pequenos e o kagent, que acorda sessões de LLM na hora marcada. Os agents conversam com o Plane, uma ferramenta open source de gestão de tarefas que serve ao mesmo tempo de fila e de interface comigo, e com alguns servidores MCP que oferecem as ferramentas: consultar métricas, ler o repositório, abrir pull request, checar contêineres.
 
@@ -138,7 +138,7 @@ A distância entre "roda às 7h30" e "roda quando o alerta dispara" passou a ser
 - Isto é um **laboratório em casa**, não produção. Um nó por cluster, modelo local, carga baixa.
 - Não é um benchmark. Não fiz comparação controlada de qualidade entre agent e grafo; o que tenho são execuções lado a lado do mesmo fluxo, lidas por mim.
 - Quando escrevi, o histórico real de métricas tinha 6,3 dias. Toda projeção de capacidade saiu marcada como confiança baixa, e com razão.
-- Migrei 3 dos 20 fluxos. Os de uso eventual e as automações determinísticas, sem LLM, continuam como estão: grafo não acrescenta nada a um script de um passo que já é idempotente.
+- Reescrevi 3 das 20 automações. As de uso eventual e as automações determinísticas, sem LLM, continuam como estão: grafo não acrescenta nada a um script de um passo que já é idempotente.
 - Um dia de trabalho não diz nada sobre manutenção. Volto ao assunto depois de algumas semanas rodando.
 
 ## Referências

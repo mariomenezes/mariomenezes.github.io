@@ -1,8 +1,8 @@
 ---
-title: "I moved the state machine out of the prompt: migrating homelab agents to LangGraph"
+title: "LangGraph instead of agents: I moved the state machine out of the prompt in three homelab automations"
 lang: en
 permalink: /en/2026/12/10/langgraph-agents-homelab/
-description: "Three automation flows that lived inside a prompt became graphs with durable state, an automatic critic and a stop for human approval. What improved, what broke, and why it is not event-driven yet."
+description: "Three homelab automations stopped being agents and became LangGraph graphs: code picks the tools, state is durable, and the flow stops for my approval. What improved, what broke, and why it is not event-driven yet."
 image: /assets/img/langgraph-agents-homelab/cover-en.png
 ---
 
@@ -10,7 +10,7 @@ image: /assets/img/langgraph-agents-homelab/cover-en.png
 
 <p class="status"><span class="pill">AGENTS series · post 9 (LangGraph)</span> <span>LangGraph 1.3 · kagent 1.0.0 · work done on 10 December 2026</span></p>
 
-<p class="lead">My homelab runs twenty LLM agents, and each one keeps its own state machine inside the prompt, written out as numbered steps. I migrated three of them to LangGraph graphs in a day. The biggest win was that the order of the steps stopped depending on the model's goodwill.</p>
+<p class="lead">My homelab runs twenty LLM agents, and each one keeps its own state machine inside the prompt, written out as numbered steps. I rewrote three of them as LangGraph graphs, and along the way they stopped being agents: code picks the tools now, and the model only writes text. The biggest win was that the order of the steps stopped depending on the model's goodwill.</p>
 
 <div class="key" markdown="1">
 **In short**
@@ -24,7 +24,7 @@ image: /assets/img/langgraph-agents-homelab/cover-en.png
 </div>
 
 <div class="tiles">
-<div class="tile"><div class="tile-value">3 of 20</div><div class="tile-label">flows migrated; the other 17 are still agents</div></div>
+<div class="tile"><div class="tile-value">3 of 20</div><div class="tile-label">automations rewritten as graphs; the other 17 are still agents</div></div>
 <div class="tile"><div class="tile-value">10/10</div><div class="tile-label">sources collected in parallel in the daily summary</div></div>
 <div class="tile foco"><div class="tile-value">1</div><div class="tile-label">false issue opened by my own math bug, on day one</div></div>
 <div class="tile neutro"><div class="tile-value">0</div><div class="tile-label">errors restoring both databases from backup</div></div>
@@ -33,7 +33,7 @@ image: /assets/img/langgraph-agents-homelab/cover-en.png
 * TOC
 {:toc}
 
-## The problem was not the model, it was where the logic lived
+## The problem was not the model, it was where the decision lived
 
 The lab runs Proxmox, two small Kubernetes clusters and kagent, which fires LLM sessions on a schedule. The agents talk to Plane, an open-source task-management tool that doubles as queue and human interface, and to a set of MCP servers exposing tools: query metrics, read the repository, open a pull request, check containers.
 
@@ -137,7 +137,7 @@ The distance between "runs at 07:30" and "runs when the alert fires" becomes a l
 - This is a **home lab**, not production. One node per cluster, a local LLM, low load.
 - This is not a benchmark: there is no controlled quality comparison between agent and graph. What exists are side-by-side runs of the same flow, read by me.
 - The real metrics history window was 6.3 days when I wrote this. Every capacity projection came out marked as low confidence — correctly.
-- I migrated 3 of 20 flows. Ad-hoc ones and deterministic automations (no LLM) stay as they are, on purpose: a graph adds nothing to an idempotent one-step script.
+- I rewrote 3 of the 20 automations. Ad-hoc ones and deterministic automations (no LLM) stay as they are, on purpose: a graph adds nothing to an idempotent one-step script.
 - One day of work says nothing about maintenance. I will revisit this after weeks of operation.
 
 ## References
