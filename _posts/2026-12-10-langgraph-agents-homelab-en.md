@@ -1,0 +1,153 @@
+---
+title: "I moved the state machine out of the prompt: migrating homelab agents to LangGraph"
+lang: en
+permalink: /en/2026/12/10/langgraph-agents-homelab/
+description: "Three automation flows that lived inside a prompt became graphs with durable state, an automatic critic and a stop for human approval. What improved, what broke, and why it is not event-driven yet."
+image: /assets/img/langgraph-agents-homelab/cover-en.png
+---
+
+*[Leia em português]({{ "/pt/2026/12/10/langgraph-agents-homelab/" | relative_url }})*
+
+<p class="status"><span class="pill">AGENTS series · post 9 (LangGraph)</span> <span>LangGraph 1.3 · kagent 1.0.0 · work done on 10 December 2026</span></p>
+
+<p class="lead">My homelab ran twenty LLM agents, and each one carried its own state machine written as prose inside the prompt. I migrated three of them to LangGraph graphs in a day. The win was not better generated text: it was that the order of the steps stopped depending on the model's goodwill.</p>
+
+<div class="key" markdown="1">
+**In short**
+
+- The lab automation was: a schedule fires an agent, and a six-step prompt describes what it should do. No state survives the run.
+- In the graphs, data collection became **parallel code** and the LLM was left with writing only. One flow now queries ten sources at once, with per-source failure isolation.
+- The triage flow gained a **critic node**: a second model pass reviews its own spec before publishing. It vetoed the first version with "this is not a spec, it is a list of questions".
+- Durable state in Postgres: I deleted the pod mid-run and the new instance resumed from the same point, with the pending question intact.
+- On day one, the capacity flow opened a false issue claiming a container would fill up in seven days. That was my fault: the metric goes to zero when the host is off, and the derivative read that as growth.
+- **It is not event-driven yet.** All three flows run on a clock. Durable state is what makes the next step possible, not the step itself.
+</div>
+
+<div class="tiles" markdown="1">
+<div class="tile" markdown="1">**3 of 20** flows migrated<br><small>the other 17 remain agents</small></div>
+<div class="tile" markdown="1">**10/10** sources collected in parallel<br><small>daily health summary</small></div>
+<div class="tile foco" markdown="1">**1** false issue opened<br><small>math bug on day one</small></div>
+<div class="tile neutro" markdown="1">**0** errors on restore<br><small>backup tested end to end</small></div>
+</div>
+
+* TOC
+{:toc}
+
+## The problem was not the model, it was where the logic lived
+
+The lab runs Proxmox, two small Kubernetes clusters and kagent, which fires LLM sessions on a schedule. The agents talk to a task tracker (which doubles as queue and human interface) and to a set of MCP servers exposing tools: query metrics, read the repository, open a pull request, check containers.
+
+It worked. The discomfort was structural: **any workflow with more than two steps became a paragraph of instructions**. The request-triage agent, for instance, had a prompt with six numbered steps, including a "step zero" that closed the previous run's cycle. If the model skipped step zero, nothing happened — no error, no red log. Just a request stuck forever.
+
+Three practical consequences:
+
+1. **No resume.** A session interrupted midway left the item stuck. Another process noticed an hour later and pushed it to a waiting state.
+2. **State rebuilt every time.** Since only the tracker held the situation, each run re-read comments to figure out where it was. That burns context — and the local model has a low ceiling.
+3. **No review.** Whatever the model wrote went straight to the item. There was no second opinion before publishing.
+
+![Before and after: on the left, an agent with six steps written as prose in the prompt; on the right, a graph with separate nodes, MCPs called from code and state in a checkpointer]({{ "/assets/img/langgraph-agents-homelab/antes-depois-en.svg" | relative_url }})
+*Figure 1. What moved. On the left, the state machine lives in the prompt and the only state is the tracker. On the right, each step is a node, tools are called from code, and state has somewhere to live.*
+
+## The inversion: the LLM stopped choosing tools
+
+This is the change that explains almost everything else.
+
+In the agent model, the LLM gets a list of tools and decides which to call, in what order, with which arguments. It is flexible, and it is exactly where things go wrong with a local model: it picks the wrong tool, inverts the order, or asks for too much data and blows the context.
+
+In the graphs, **the code calls the tools**. The collect node of the daily summary fires ten queries in parallel — eight metrics, one 24-hour log search and the list of open alert items — with each source failing in isolation. Whatever fails goes into a `failures` list that the final text reports as "no data". The LLM runs once, at the end, receiving compact JSON and a fixed output format.
+
+Compared with the text the agent used to produce for the same report: the agent listed several gaps ("could not get a comparison", "service unavailable"). The graph wrote "No data: none" — because it had in fact collected everything. The difference is not eloquence, it is coverage.
+
+The same principle, taken further, shows up in the capacity flow: it computes current usage, daily growth rate and days-to-threshold **in Python**, handing finished numbers to the model so it only builds the table. Asking an LLM to project is the cheapest way to get a wrong number that looks confident.
+
+## The critic node: a second opinion before publishing
+
+The triage flow ended up like this:
+
+```
+fetch → context (parallel) → draft spec → critique → { publish | redo | ask }
+```
+
+The `critique` node is a second model call, with a different prompt, that receives the request, the available context and the freshly written spec. It returns JSON: `ok`, `redo` or `missing_info`, plus the list of problems. On `redo`, the conditional edge loops back to `draft spec` — with a counter in the state, capped at two rounds. The cap is a line of code, not a hopeful sentence in a prompt.
+
+On the first real run, the critic vetoed the flow's own spec:
+
+> "This is not a spec: it is a list of questions. There is no defined deliverable (files, repo path, rule name, severity), and no acceptance criteria — an executor would have to guess everything."
+
+That kind of review simply did not exist before.
+
+## The `interrupt`: a pause that outlives the pod
+
+When information is missing that only a human can supply, the flow neither fails nor invents: it **stops**. LangGraph's `interrupt()` writes the checkpoint and returns the question. The answer arrives later and execution continues from the same point, with all the context already gathered.
+
+I tested it in the crudest way possible: started a run up to the pause, **deleted the pod**, waited for the new one and queried the state. The pending question was there, and the answer drove the run to completion down the correct branch.
+
+For the scheduled flow I turned the `interrupt` off, deliberately: the questions stay in the tracker and the item comes back naturally on the next round once the human replies. Leaving suspended threads behind on every scheduled run would trade one problem for another.
+
+## The platform that had to exist first
+
+None of this runs without somewhere to keep state. The order was: dynamic storage, image registry, Postgres with CloudNativePG, object store (self-hosted S3), backup — and only then the first graph.
+
+![Architecture: time triggers, the flows service in the center, reused MCPs and local LLM on the right, and the new platform at the bottom]({{ "/assets/img/langgraph-agents-homelab/arquitetura-en.svg" | relative_url }})
+*Figure 2. What is new (bottom) and what was reused (right). kagent still exists — it became a client of the flows.*
+
+Three decisions worth explaining:
+
+**No "BYO" agent.** kagent does offer a bring-your-own-image mode, but the image must implement an internal, undocumented contract and run under its runtime. That would tie the service to a component that will not exist in other environments. Instead, I **exposed the flows as an MCP server**: any agent can trigger a graph, and the service keeps running on its own if kagent disappears.
+
+**Build inside the cluster.** The image is built by a Job in the cluster itself and pushed to a local OCI registry (Zot). Besides avoiding insecure configuration on my laptop, it is the same path a CI pipeline would take.
+
+**Configuration only per environment.** No registry, database or MCP address appears in the code. The Helm chart refuses to render without an explicit image tag — `latest` is forbidden by construction, not by discipline.
+
+## What went wrong
+
+This is the most useful section of the piece.
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| False issue: "container fills up in 6.7 days", when usage had been flat for six days | The exporter publishes **zero** when the host is off; the derivative read the climb from zero to the real value as growth | Rate computed over a subquery that drops samples ≤ 0, with a minimum of 24 samples in the window |
+| The critic accused a fact the human had just supplied of being "invented data" | The critic's prompt never received the human answer | The answer goes into the prompt, explicitly marked as fact |
+| The graph reported "no requests" with a full queue | The tool returns the object at the JSON root, not wrapped; I was reading the wrong key | Added an introspection endpoint to inspect MCPs instead of guessing payload shapes |
+| An MCP server answered only "server error" | A missing authorization header; the message never said so | Per-server token support through environment variables |
+| Image built "live" without the new code | The build-context file is GitOps-managed with self-heal: my local change was reverted within seconds | Fixed sequence: generate, commit, sync, only then build |
+| Registry refused the push with "manifest invalid" | The chosen registry only accepts OCI media types; the builder pushed the older format | One flag on the build command |
+| No private registry worked on the cluster at all | A container-runtime setting used the key in *camelCase*; the runtime ignored it **silently** | Correct key in *snake_case* |
+
+The first row is the instructive one. The flow "worked": it collected, computed, wrote convincing prose and opened an issue in the right place. The conclusion was simply false. **Projecting over a series with gaps is the easiest way for a well-behaved automation to produce garbage that looks rigorous.** Every target now carries its sample count in the state, so the number can be audited.
+
+## Backup: I tested the restore, not just the backup
+
+With real state accumulating, a backup without a tested restore is a belief, not a guarantee. I tested both paths:
+
+- **Checkpoint database:** created a fresh cluster from the object store, without touching the original. It came up healthy in about two minutes, with the same run identifiers I knew — minus the runs that happened after the backup, as expected.
+- **kagent database:** restored the latest dump into a throwaway database. Zero errors, and the tables that matter (agent definitions and schedules) with identical counts.
+
+Two mistakes of mine along the way: I counted tables only in the default schema and saw **zero** — they live in two other schemas; and I guessed plural table names when they were singular. Both guesses produced "failures" that looked like a backup problem and were not.
+
+## So, is it event-driven?
+
+**No, and it matters not to oversell that.** All three flows are still clock-driven: one in the morning, one weekly, one hourly during business hours. The trigger is a Job making an HTTP request to the service.
+
+What changed is the **prerequisite**. Clock-driven automation is the only option when a run has nowhere to keep state: if you cannot resume, you cannot react to an event midway — you can only start over. With durable state keyed by work item, the trigger becomes a detail: an alert webhook, a pull-request merge or a reply in the tracker can drive the same graph, including resuming a paused run.
+
+The distance between "runs at 07:30" and "runs when the alert fires" becomes a line of configuration rather than a redesign. But today it is still a clock.
+
+## Limits
+
+- This is a **home lab**, not production. One node per cluster, a local LLM, low load.
+- This is not a benchmark: there is no controlled quality comparison between agent and graph. What exists are side-by-side runs of the same flow, read by me.
+- The real metrics history window was 6.3 days when I wrote this. Every capacity projection came out marked as low confidence — correctly.
+- I migrated 3 of 20 flows. Ad-hoc ones and deterministic automations (no LLM) stay as they are, on purpose: a graph adds nothing to an idempotent one-step script.
+- One day of work says nothing about maintenance. I will revisit this after weeks of operation.
+
+## References
+
+1. LangGraph — persistence and human-in-the-loop documentation. <https://docs.langchain.com/oss/python/langgraph/interrupts> — supports the use of `interrupt()`/resume with a checkpointer and a run identifier.
+2. LangGraph — add memory / Postgres checkpointer. <https://docs.langchain.com/oss/python/langgraph/add-memory> — supports choosing Postgres for checkpoint storage and separating schema migration.
+3. LangChain v1.4 changelog — built-in MCP support replacing the adapters package. <https://docs.langchain.com/oss/python/releases/changelog> — supports how the existing MCPs were reused.
+4. CloudNativePG — backup and recovery documentation. <https://cloudnative-pg.io/documentation/> — supports recovery into a fresh cluster and the deprecation notice for the native object-store integration.
+5. Model Context Protocol — specification. <https://modelcontextprotocol.io/> — supports exposing the flows as an MCP server instead of adopting a proprietary contract.
+
+---
+
+**Mario Menezes** — infrastructure, Kubernetes and service mesh. Comments, questions or corrections: [LinkedIn](https://www.linkedin.com/in/mario-a-menezes-costa/).
