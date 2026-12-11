@@ -10,24 +10,24 @@ image: /assets/img/langgraph-agents-homelab/cover-en.png
 
 <p class="status"><span class="pill">AGENTS series · post 9 (LangGraph)</span> <span>LangGraph 1.3 · kagent 1.0.0 · work done on 10 December 2026</span></p>
 
-<p class="lead">My homelab ran twenty LLM agents, and each one carried its own state machine written as prose inside the prompt. I migrated three of them to LangGraph graphs in a day. The win was not better generated text: it was that the order of the steps stopped depending on the model's goodwill.</p>
+<p class="lead">My homelab runs twenty LLM agents, and each one keeps its own state machine inside the prompt, written out as numbered steps. I migrated three of them to LangGraph graphs in a day. The biggest win was that the order of the steps stopped depending on the model's goodwill.</p>
 
 <div class="key" markdown="1">
 **In short**
 
-- The lab automation was: a schedule fires an agent, and a six-step prompt describes what it should do. No state survives the run.
-- In the graphs, data collection became **parallel code** and the LLM was left with writing only. One flow now queries ten sources at once, with per-source failure isolation.
-- The triage flow gained a **critic node**: a second model pass reviews its own spec before publishing. It vetoed the first version with "this is not a spec, it is a list of questions".
-- Durable state in Postgres: I deleted the pod mid-run and the new instance resumed from the same point, with the pending question intact.
-- On day one, the capacity flow opened a false issue claiming a container would fill up in seven days. That was my fault: the metric goes to zero when the host is off, and the derivative read that as growth.
-- **It is not event-driven yet.** All three flows run on a clock. Durable state is what makes the next step possible, not the step itself.
+- It used to work like this: a schedule wakes the agent, and a six-step prompt tells it what to do. When the run ends, nothing is left behind.
+- In the graphs, the code calls the tools. The daily summary now queries ten sources at once, and one source failing does not take the others down.
+- Triage gained a critic node: a second model call reviews the spec before publishing. On its debut it rejected its own text with "this is not a spec, it is a list of questions".
+- State now lives in Postgres. I deleted the pod mid-run; the new pod picked up where the old one stopped, with the pending question still there.
+- On day one, the capacity automation opened an issue claiming a container would fill up in seven days. My fault: the metric drops to zero when the host is off, and the derivative read that as growth.
+- **It is not event-driven yet.** All three flows run on a schedule. What changed is the prerequisite, not the trigger.
 </div>
 
-<div class="tiles" markdown="1">
-<div class="tile" markdown="1">**3 of 20** flows migrated<br><small>the other 17 remain agents</small></div>
-<div class="tile" markdown="1">**10/10** sources collected in parallel<br><small>daily health summary</small></div>
-<div class="tile foco" markdown="1">**1** false issue opened<br><small>math bug on day one</small></div>
-<div class="tile neutro" markdown="1">**0** errors on restore<br><small>backup tested end to end</small></div>
+<div class="tiles">
+<div class="tile"><div class="tile-value">3 of 20</div><div class="tile-label">flows migrated; the other 17 are still agents</div></div>
+<div class="tile"><div class="tile-value">10/10</div><div class="tile-label">sources collected in parallel in the daily summary</div></div>
+<div class="tile foco"><div class="tile-value">1</div><div class="tile-label">false issue opened by my own math bug, on day one</div></div>
+<div class="tile neutro"><div class="tile-value">0</div><div class="tile-label">errors restoring both databases from backup</div></div>
 </div>
 
 * TOC
@@ -45,7 +45,7 @@ Three practical consequences:
 2. **State rebuilt every time.** Since only Plane held the situation, each run re-read comments to figure out where it was. That burns context — and the local model has a low ceiling.
 3. **No review.** Whatever the model wrote went straight to the item. There was no second opinion before publishing.
 
-![Before and after: on the left, an agent with six steps written as prose in the prompt; on the right, a graph with separate nodes, MCPs called from code and state in a checkpointer]({{ "/assets/img/langgraph-agents-homelab/antes-depois-en.svg" | relative_url }})
+![Before and after: on the left, an agent with six steps written out in the prompt; on the right, a graph with separate nodes, MCPs called from code and state in a checkpointer]({{ "/assets/img/langgraph-agents-homelab/antes-depois-en.svg" | relative_url }})
 *Figure 1. What moved. On the left, the state machine lives in the prompt and the only state is Plane. On the right, each step is a node, tools are called from code, and state has somewhere to live.*
 
 ## The inversion: the LLM stopped choosing tools
