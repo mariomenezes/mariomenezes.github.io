@@ -41,6 +41,11 @@ flowchart LR
   H -->|"envio"| R["réplica receive-only (RAG)"]
   M["outros dispositivos"] <-->|"pendente"| H
 </pre>
+<ol class="anim-passos">
+<li data-nos="P H">O PC de trabalho e o hub trocam arquivos nos dois sentidos.</li>
+<li data-nos="R">O hub só envia para a réplica receive-only, usada pelo RAG.</li>
+<li data-nos="M">Os outros dispositivos ainda estão pendentes.</li>
+</ol>
 
 ## Por que recriar
 

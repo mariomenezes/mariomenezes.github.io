@@ -45,8 +45,20 @@ Daí vinham três problemas:
 2. **O estado era remontado toda vez.** Como só o Plane sabia a situação de cada item, cada execução relia os comentários para descobrir onde tinha parado. Isso gasta contexto, e meu modelo local tem pouco para gastar.
 3. **Ninguém revisava nada.** O que o modelo escrevia ia direto para o item.
 
-![Antes e depois: à esquerda, um agent com seis passos escritos no prompt; à direita, um grafo com nós separados, MCPs chamados pelo código e estado no checkpointer]({{ "/assets/img/langgraph-agents-homelab/antes-depois-pt.svg" | relative_url }})
-*Figura 1. O que mudou de lugar. À esquerda, a máquina de estados vive no prompt e o Plane é o único lugar com estado. À direita, cada passo virou um nó, o código chama as ferramentas e o estado tem onde ficar.*
+<figure class="anim" tabindex="0">
+<div class="anim-palco">
+{% include diagramas/antes-depois-pt.svg %}
+</div>
+<ol class="anim-passos">
+<li>Antes: o agendamento acorda o agent, e um prompt de seis passos diz o que fazer.</li>
+<li>O único estado fica no Plane. Se o modelo pula um passo, o pedido fica parado sem erro.</li>
+<li>Depois: cada passo vira um nó, e o código chama as ferramentas.</li>
+<li>O modelo redige, e um segundo nó critica. Se reprovar, volta no máximo duas vezes.</li>
+<li>Faltou informação: o fluxo pausa e grava o checkpoint no Postgres.</li>
+<li>Aprovado: o resultado é publicado no Plane, que vira só a interface humana.</li>
+</ol>
+<figcaption>Figura 1. O que mudou de lugar: a máquina de estados saiu do prompt e foi para o código.</figcaption>
+</figure>
 
 ## Quem escolhe a ferramenta agora é o código
 
@@ -64,9 +76,20 @@ A automação de capacidade leva a ideia mais longe: uso atual, taxa de crescime
 
 A triagem ficou com esta forma:
 
-```
-pegar → contexto (em paralelo) → especificar → criticar → { publicar | refazer | perguntar }
-```
+<figure class="anim" tabindex="0">
+<div class="anim-palco">
+{% include diagramas/triagem-pt.svg %}
+</div>
+<ol class="anim-passos">
+<li>O fluxo pega um pedido e coleta o contexto em paralelo.</li>
+<li>Um nó especificar pede o texto ao modelo.</li>
+<li>Uma segunda chamada, com outro prompt, critica o que foi escrito.</li>
+<li>Veredito “refazer”: volta um nó, no máximo duas vezes.</li>
+<li>Veredito “ok”: publica a especificação.</li>
+<li>Veredito “falta_info”: o fluxo pergunta em vez de inventar.</li>
+</ol>
+<figcaption>Figura 2. A triagem: pegar → contexto → especificar → criticar → publicar, refazer ou perguntar.</figcaption>
+</figure>
 
 O nó `criticar` é uma segunda chamada ao modelo, com outro prompt. Ele recebe o pedido, o contexto disponível e a especificação recém-escrita, e responde em JSON: `ok`, `refazer` ou `falta_info`, junto com a lista de problemas. Se vier `refazer`, o fluxo volta para o nó anterior, no máximo duas vezes — o limite é um contador no estado, não um pedido no prompt torcendo para o modelo se comportar.
 
@@ -88,8 +111,21 @@ No fluxo agendado eu desliguei esse comportamento de propósito. As perguntas fi
 
 Nada disso funciona sem um lugar para guardar estado. A ordem foi: armazenamento dinâmico, registry de imagens, Postgres gerenciado pelo CloudNativePG, object store com S3 self-hosted, backup. O primeiro grafo só veio depois.
 
-![Arquitetura: gatilhos por agendamento, o serviço de fluxos no centro, MCPs e LLM local reaproveitados à direita, e a plataforma nova embaixo]({{ "/assets/img/langgraph-agents-homelab/arquitetura-pt.svg" | relative_url }})
-*Figura 2. Embaixo, o que é novo; à direita, o que já existia e continuou de pé. O kagent não saiu: virou cliente dos fluxos.*
+<figure class="anim" tabindex="0">
+<div class="anim-palco">
+{% include diagramas/arquitetura-pt.svg %}
+</div>
+<ol class="anim-passos">
+<li>Os CronJobs chamam o serviço por HTTP. O webhook ainda é próximo passo.</li>
+<li>Os grafos chamam os MCPs que já existiam.</li>
+<li>O modelo local só entra para redigir.</li>
+<li>O kagent continua de pé, agora como cliente MCP dos fluxos.</li>
+<li>O estado vai para o Postgres gerenciado pelo CloudNativePG.</li>
+<li>O backup do banco vai para o object store S3.</li>
+<li>As imagens saem do registry local, e cada nó do grafo gera um span.</li>
+</ol>
+<figcaption>Figura 3. Arquitetura. O que é novo fica embaixo; o que já existia, à direita.</figcaption>
+</figure>
 
 Três escolhas que vale explicar.
 

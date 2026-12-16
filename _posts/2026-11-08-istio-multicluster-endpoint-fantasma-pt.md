@@ -44,6 +44,12 @@ flowchart LR
   X -. "conexão pendura até o timeout de 10 s" .-> E
   I["istiod do cluster A"] -->|"descobre os pods do cluster B (multi-primary)"| E
 </pre>
+<ol class="anim-passos">
+<li data-nos="C E I">O istiod entrega ao Envoy do cliente os endpoints dos dois clusters.</li>
+<li data-nos="A">Endpoint 1, o pod local: resposta em 2 ms.</li>
+<li data-nos="X">Endpoint 2: um IP do cluster B que não existe no cluster A.</li>
+<li data-nos="E">A conexão fica pendurada até o timeout de 10 s.</li>
+</ol>
 
 Em multi-primary, cada istiod lê os Services e endpoints dos dois clusters e entrega ao Envoy todos os endpoints de um host com o mesmo nome. Com faixas de IP diferentes e roteamento entre os clusters, isso é o que faz o balanceamento entre clusters funcionar. Com a mesma faixa e sem roteamento, o IP do pod remoto aponta para lugar nenhum daqui. Como não havia detecção de outliers configurada, o Envoy continuava considerando esse endpoint saudável.
 

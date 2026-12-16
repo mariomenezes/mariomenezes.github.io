@@ -62,11 +62,27 @@ flowchart LR
   classDef foco fill:#FDF0E7,stroke:#DD8452,color:#0F1B2D
   class V foco
 </pre>
+<ol class="anim-passos">
+<li data-nos="P K V">The request is read two ways: secret patterns and the Vela classifier.</li>
+<li data-nos="R">Rules are applied by priority.</li>
+<li data-nos="B">P(attack) of 0.7 or more: blocked.</li>
+<li data-nos="L">Secret detected: local models only.</li>
+<li data-nos="D">P(deep) of 0.85 or more: main model with reasoning.</li>
+<li data-nos="N">No rule: main model without reasoning.</li>
+</ol>
 
 ## Environment
 
-<figure class="fig">
-<img src="{{ "/assets/img/calibrar-sinais-roteamento/ambiente-en.svg" | relative_url }}" alt="Diagram: the OpenCode client sends the request to the semantic router (4 vCPU, 6 GB, no GPU), where Vela-2.0-0.3B answers the decision questions; the router forwards to the main model Qwen3.6-35B-A3B on the RX 7900 XTX and, if it fails, to the Qwen3-14B fallback on the RX 9060 XT." loading="lazy">
+<figure class="fig anim" tabindex="0">
+<div class="anim-palco">
+{% include diagramas/calibrar-ambiente-en.svg %}
+</div>
+<ol class="anim-passos">
+<li>The client request reaches the router before any GPU.</li>
+<li>The classifier runs on CPU and answers the decision questions.</li>
+<li>The request goes to the main model.</li>
+<li>If the main model fails, the fallback takes over.</li>
+</ol>
 <figcaption>Where each piece runs. What to look at: the decision happens on CPU, in a container without a GPU, before the request reaches the model. That is where the cost measured in the last section comes from.</figcaption>
 </figure>
 

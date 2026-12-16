@@ -40,6 +40,13 @@ flowchart LR
   D --> S["selection with the calibration seed only"]
   S --> A["evaluation with another seed"]
 </pre>
+<ol class="anim-passos">
+<li data-nos="R H">Simulated requests go into a histogram with Istio buckets.</li>
+<li data-nos="W">Data becomes 60 s windows per version and feature.</li>
+<li data-nos="D">The real detector rules run over those windows.</li>
+<li data-nos="S">The rule is picked using only the calibration seed.</li>
+<li data-nos="A">Evaluation uses a different seed.</li>
+</ol>
 
 The simulator serves one question: among the candidate rules, which one keeps false alarms below 0.1 per cluster-hour and detects the most on the worst cluster? The choice uses only the calibration seed; the evaluation seed is reported and never enters the decision (a test enforces that in the code).
 

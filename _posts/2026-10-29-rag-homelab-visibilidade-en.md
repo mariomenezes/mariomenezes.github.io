@@ -66,8 +66,16 @@ This is a personal lab, not production, with a small corpus. The numbers hold fo
 | Index before / after | 50 files and 972 chunks / 7 files and 82 chunks |
 | State during measurement | embedding server warmed by 11 earlier queries in the same script |
 
-<figure class="fig">
-<img src="{{ "/assets/img/rag-homelab-visibilidade/ambiente-en.svg" | relative_url }}" alt="Environment diagram: the work PC, with the vault, OpenCode and the MCP tool, connects over the LAN to a Proxmox host with three blocks: a services container with Qdrant, Syncthing and the indexer; GPU 0, with the router fallback model, outside the RAG; and GPU 1, with the Qwen3-Embedding-0.6B embedding server and code completion." loading="lazy">
+<figure class="fig anim" tabindex="0">
+<div class="anim-palco">
+{% include diagramas/rag-ambiente-en.svg %}
+</div>
+<ol class="anim-passos">
+<li>Notes live on the work PC, where queries start.</li>
+<li>The container gets the replica, indexes hourly and stores vectors in Qdrant.</li>
+<li>GPU 1 produces the embeddings.</li>
+<li>GPU 0 is not part of the RAG.</li>
+</ol>
 <figcaption>Experiment environment. In blue, what takes part in the RAG; in grey, what runs on the same host but does not.</figcaption>
 </figure>
 
@@ -88,6 +96,12 @@ flowchart LR
   M -->|"search"| Q
   M -.->|"log"| L["consultas.log"]
 </pre>
+<ol class="anim-passos">
+<li data-nos="V R">Syncthing copies the vault from the PC to a receive-only replica.</li>
+<li data-nos="I E Q">The indexer reads the replica, creates embeddings and writes them to Qdrant.</li>
+<li data-nos="O M">At query time, OpenCode calls the buscar_vault MCP tool.</li>
+<li data-nos="E Q L">It embeds the question, searches Qdrant and logs the query.</li>
+</ol>
 
 - **Index from a replica**, not from the vault directly: the vault lives on the PC, the indexer on an always-on server. The *receive-only* folder keeps anything on the server from flowing back and altering the notes.
 - **Incremental indexer:** SHA-256 per file, 1000-character chunks with 150 overlap, split first by Markdown heading. It skips files that start with `.` or `_`, directories listed in `EXCLUDE_DIRS`, and files that match a secret pattern (AWS keys, GitHub tokens, private keys, `password`/`token` followed by a value).

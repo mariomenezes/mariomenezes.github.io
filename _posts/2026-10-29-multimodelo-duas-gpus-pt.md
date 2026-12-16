@@ -51,8 +51,16 @@ A primeira versão (29/10) dizia que a causa estava "fora do timer" e que não t
 
 ## Ambiente
 
-<figure class="fig">
-<img src="{{ "/assets/img/multimodelo-duas-gpus/ambiente-pt.svg" | relative_url }}" alt="Diagrama do hospedeiro: GPU 0 com o modelo de fallback Qwen3-14B (10,4 GB); GPU 1 com dois processos, completação de código Qwen2.5-Coder-3B na porta 8083 e embeddings Qwen3-Embedding-0.6B na porta 8084." loading="lazy">
+<figure class="fig anim" tabindex="0">
+<div class="anim-palco">
+{% include diagramas/multimodelo-ambiente-pt.svg %}
+</div>
+<ol class="anim-passos">
+<li>A GPU 0 guarda o fallback do roteador.</li>
+<li>O timer que descarrega modelos ociosos só alcança essa GPU.</li>
+<li>Na GPU 1 há um llama-server de completação de código,</li>
+<li>e outro de embeddings: dois processos com fila de computação na mesma placa.</li>
+</ol>
 <figcaption>Distribuição dos modelos. A GPU 0 tem um processo (o fallback do roteador). A GPU 1 tem dois processos independentes, e é nela que o problema aparecia.</figcaption>
 </figure>
 

@@ -66,8 +66,16 @@ Montei uma busca semântica sobre as minhas notas de infraestrutura para o assis
 | Índice antes / depois | 50 arquivos e 972 trechos / 7 arquivos e 82 trechos |
 | Estado na medição | servidor de embeddings aquecido por 11 consultas anteriores no mesmo script |
 
-<figure class="fig">
-<img src="{{ "/assets/img/rag-homelab-visibilidade/ambiente-pt.svg" | relative_url }}" alt="Diagrama do ambiente: o PC de trabalho, com o vault, o OpenCode e a ferramenta MCP, liga-se pela LAN a um hospedeiro Proxmox com três blocos: um container de serviços com Qdrant, Syncthing e o indexador; a GPU 0, com o modelo de fallback do roteador, fora do RAG; e a GPU 1, com o servidor de embeddings Qwen3-Embedding-0.6B e a completação de código." loading="lazy">
+<figure class="fig anim" tabindex="0">
+<div class="anim-palco">
+{% include diagramas/rag-ambiente-pt.svg %}
+</div>
+<ol class="anim-passos">
+<li>As notas ficam no PC de trabalho, de onde saem as consultas.</li>
+<li>O container recebe a réplica, indexa a cada hora e guarda os vetores no Qdrant.</li>
+<li>A GPU 1 gera os embeddings.</li>
+<li>A GPU 0 não participa do RAG.</li>
+</ol>
 <figcaption>Ambiente do experimento. Em azul, o que participa do RAG; em cinza, o que roda no mesmo hospedeiro mas não participa.</figcaption>
 </figure>
 
@@ -88,6 +96,12 @@ flowchart LR
   M -->|"busca"| Q
   M -.->|"log"| L["consultas.log"]
 </pre>
+<ol class="anim-passos">
+<li data-nos="V R">O Syncthing leva o vault do PC para uma réplica receive-only.</li>
+<li data-nos="I E Q">O indexador lê a réplica, gera os embeddings e grava no Qdrant.</li>
+<li data-nos="O M">Na consulta, o OpenCode chama a ferramenta MCP buscar_vault.</li>
+<li data-nos="E Q L">Ela gera o embedding da pergunta, busca no Qdrant e registra a consulta.</li>
+</ol>
 
 - **Indexar a partir de uma réplica**, não do vault direto: o vault fica no PC, o indexador num servidor sempre ligado. A pasta *receive-only* impede que algo do servidor volte e altere as notas.
 - **Indexador incremental:** hash SHA-256 por arquivo, trechos de 1000 caracteres com 150 de sobreposição, divididos primeiro por título Markdown. Ele pula arquivos que começam com `.` ou `_`, diretórios listados em `EXCLUDE_DIRS` e arquivos que casam com um padrão de segredo (chaves AWS, tokens do GitHub, chaves privadas, `password`/`token` seguidos de valor).

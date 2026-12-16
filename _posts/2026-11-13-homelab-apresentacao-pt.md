@@ -91,8 +91,17 @@ A rede é gigabit, com um roteador MikroTik e VLANs que separam cinco redes: dis
 
 O switch de 10 Gb é o erro de compra mais visível do rack: os nós têm placas de 1 Gb, então **nada aqui aproveitaria o 10G**. Ele fica ali, ligado, sem um único nó conectado.
 
-<figure class="fig">
-<img src="{{ '/assets/img/homelab-apresentacao/ambiente-pt.svg' | relative_url }}" alt="Diagrama do ambiente. A internet entra no roteador MikroTik RB3011, que alimenta dois switches Grandstream, um deles de 10 Gb parado. Do roteador saem cinco VLANs: dispositivos móveis, servidores, administração, segurança e IoT. Na VLAN de servidores ficam os nós A, B e C e o NAS Ubiquiti UNVR. Fora do laboratório estão a workstation com a RX 7900 XTX, o MacBook Air e o cliente Moonlight em Celeron." loading="lazy">
+<figure class="fig anim" tabindex="0">
+<div class="anim-palco">
+{% include diagramas/homelab-ambiente-pt.svg %}
+</div>
+<ol class="anim-passos">
+<li>A internet entra pelo roteador MikroTik.</li>
+<li>Dois switches: um em uso e um de 10 Gb parado.</li>
+<li>Cinco VLANs separam os tipos de dispositivo.</li>
+<li>Na VLAN de servidores: três nós e o NAS.</li>
+<li>Fora do laboratório: desktop, MacBook e cliente Moonlight.</li>
+</ol>
 <figcaption>Hardware e rede do laboratório. O roteador abre cinco VLANs e os três nós e o NAS ficam na VLAN de servidores. O Nó C é o único que nem sempre fica ligado, e o switch de 10 Gb está parado. As caixas tracejadas ficam fora do laboratório.</figcaption>
 </figure>
 

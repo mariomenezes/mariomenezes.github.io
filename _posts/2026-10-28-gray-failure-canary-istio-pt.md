@@ -70,6 +70,12 @@ flowchart LR
   P --> D["detector: v2 contra v1 da mesma feature"]
   D --> E["evento registrado (modo sombra)"]
 </pre>
+<ol class="anim-passos">
+<li data-nos="G S">O gerador envia o tráfego com o header de feature, e o sidecar Envoy rotula cada requisição.</li>
+<li data-nos="V1 V2">O tráfego se divide ao meio entre a v1 e a v2.</li>
+<li data-nos="P">As métricas vão para o Prometheus, só com as features permitidas.</li>
+<li data-nos="D E">O detector compara v2 e v1 da mesma feature e só registra o evento, em modo sombra.</li>
+</ol>
 
 ## Medindo por feature com o Istio
 

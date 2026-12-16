@@ -42,6 +42,11 @@ flowchart LR
   R -->|"prioridade 1"| X["modelo principal (24 GB)"]
   R -->|"se falhar"| F["fallback 14B (16 GB)"]
 </pre>
+<ol class="anim-passos">
+<li data-nos="C R">O OpenCode fala com o roteador.</li>
+<li data-nos="X">A prioridade 1 é o modelo principal.</li>
+<li data-nos="F">Se ele falhar, entra o fallback de 14B.</li>
+</ol>
 
 A configuração tem rotas com prioridade. Uma delas bloqueia pedidos com padrões de ataque direto ao assistente, outra manda para modelos locais pedidos com dados sensíveis, outra envia pedidos de investigação ao modelo grande com raciocínio, e a última é a rota padrão, o modelo principal com o de 14B como alternativa.
 

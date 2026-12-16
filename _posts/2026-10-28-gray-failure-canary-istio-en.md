@@ -70,6 +70,12 @@ flowchart LR
   P --> D["detector: v2 vs v1 of the same feature"]
   D --> E["recorded event (shadow mode)"]
 </pre>
+<ol class="anim-passos">
+<li data-nos="G S">The generator sends traffic with the feature header, and the Envoy sidecar labels each request.</li>
+<li data-nos="V1 V2">Traffic splits in half between v1 and v2.</li>
+<li data-nos="P">Metrics go to Prometheus, only for allow-listed features.</li>
+<li data-nos="D E">The detector compares v2 and v1 of the same feature and only records the event, in shadow mode.</li>
+</ol>
 
 ## Measuring per feature with Istio
 

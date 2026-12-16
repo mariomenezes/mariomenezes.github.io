@@ -40,6 +40,13 @@ flowchart LR
   D --> S["seleção só com a semente de calibração"]
   S --> A["avaliação com outra semente"]
 </pre>
+<ol class="anim-passos">
+<li data-nos="R H">Requisições simuladas entram num histograma com os buckets do Istio.</li>
+<li data-nos="W">Os dados viram janelas de 60 s por versão e feature.</li>
+<li data-nos="D">As regras reais do detector rodam sobre essas janelas.</li>
+<li data-nos="S">A regra é escolhida só com a semente de calibração.</li>
+<li data-nos="A">A avaliação usa outra semente.</li>
+</ol>
 
 O simulador serve para uma pergunta só: entre as regras candidatas, qual tem alarme falso abaixo de 0,1 por cluster-hora e detecta mais no pior cluster? A escolha usa só a semente de calibração; a semente de avaliação é reportada e nunca entra na decisão (um teste garante isso no código).
 

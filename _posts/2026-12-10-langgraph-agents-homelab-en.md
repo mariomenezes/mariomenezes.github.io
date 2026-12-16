@@ -45,8 +45,20 @@ Three practical consequences:
 2. **State rebuilt every time.** Since only Plane held the situation, each run re-read comments to figure out where it was. That burns context — and the local model has a low ceiling.
 3. **No review.** Whatever the model wrote went straight to the item. There was no second opinion before publishing.
 
-![Before and after: on the left, an agent with six steps written out in the prompt; on the right, a graph with separate nodes, MCPs called from code and state in a checkpointer]({{ "/assets/img/langgraph-agents-homelab/antes-depois-en.svg" | relative_url }})
-*Figure 1. What moved. On the left, the state machine lives in the prompt and the only state is Plane. On the right, each step is a node, tools are called from code, and state has somewhere to live.*
+<figure class="anim" tabindex="0">
+<div class="anim-palco">
+{% include diagramas/antes-depois-en.svg %}
+</div>
+<ol class="anim-passos">
+<li>Before: the schedule wakes the agent, and a six-step prompt says what to do.</li>
+<li>The only state lives in Plane. If the model skips a step, the request stalls without an error.</li>
+<li>After: each step is a node, and code calls the tools.</li>
+<li>The model writes and a second node critiques. If it rejects, it loops back at most twice.</li>
+<li>Missing information: the flow pauses and checkpoints to Postgres.</li>
+<li>Approved: the result is published to Plane, now only the human interface.</li>
+</ol>
+<figcaption>Figure 1. What moved: the state machine left the prompt and went into code.</figcaption>
+</figure>
 
 ## The inversion: the LLM stopped choosing tools
 
@@ -64,9 +76,20 @@ The same principle, taken further, shows up in the capacity flow: it computes cu
 
 The triage flow ended up like this:
 
-```
-fetch → context (parallel) → draft spec → critique → { publish | redo | ask }
-```
+<figure class="anim" tabindex="0">
+<div class="anim-palco">
+{% include diagramas/triagem-en.svg %}
+</div>
+<ol class="anim-passos">
+<li>The flow fetches a request and collects context in parallel.</li>
+<li>A draft node asks the model for the text.</li>
+<li>A second call, with another prompt, critiques what was written.</li>
+<li>Verdict “redo”: back one node, at most twice.</li>
+<li>Verdict “ok”: the spec is published.</li>
+<li>Verdict “missing info”: the flow asks instead of making it up.</li>
+</ol>
+<figcaption>Figure 2. Triage: fetch → context → draft spec → critique → publish, redo or ask.</figcaption>
+</figure>
 
 The `critique` node is a second model call, with a different prompt, that receives the request, the available context and the freshly written spec. It returns JSON: `ok`, `redo` or `missing_info`, plus the list of problems. On `redo`, the conditional edge loops back to `draft spec` — with a counter in the state, capped at two rounds. The cap is a line of code, not a hopeful sentence in a prompt.
 
@@ -88,8 +111,21 @@ For the scheduled flow I turned the `interrupt` off, deliberately: the questions
 
 None of this runs without somewhere to keep state. The order was: dynamic storage, image registry, Postgres with CloudNativePG, object store (self-hosted S3), backup — and only then the first graph.
 
-![Architecture: time triggers, the flows service in the center, reused MCPs and local LLM on the right, and the new platform at the bottom]({{ "/assets/img/langgraph-agents-homelab/arquitetura-en.svg" | relative_url }})
-*Figure 2. What is new (bottom) and what was reused (right). kagent still exists — it became a client of the flows.*
+<figure class="anim" tabindex="0">
+<div class="anim-palco">
+{% include diagramas/arquitetura-en.svg %}
+</div>
+<ol class="anim-passos">
+<li>CronJobs call the service over HTTP. The webhook is still a next step.</li>
+<li>The graphs call the MCP servers that already existed.</li>
+<li>The local model is only used to write.</li>
+<li>kagent is still there, now as an MCP client of the flows.</li>
+<li>State goes to Postgres managed by CloudNativePG.</li>
+<li>Database backups go to the S3 object store.</li>
+<li>Images come from the local registry, and each graph node emits a span.</li>
+</ol>
+<figcaption>Figure 3. Architecture. New pieces at the bottom; existing ones on the right.</figcaption>
+</figure>
 
 Three decisions worth explaining:
 

@@ -91,8 +91,17 @@ The network is gigabit, with a MikroTik router and VLANs that carve it into five
 
 The 10 Gb switch is the most visible bad purchase in the rack: the nodes have 1 Gb NICs, so **nothing here would use the 10G**. It sits there, powered on, without a single node plugged into it.
 
-<figure class="fig">
-<img src="{{ '/assets/img/homelab-apresentacao/ambiente-en.svg' | relative_url }}" alt="Environment diagram. The internet enters the MikroTik RB3011 router, which feeds two Grandstream switches, one of them an idle 10 Gb unit. Five VLANs leave the router: mobile devices, servers, administration, security and IoT. The servers VLAN holds nodes A, B and C and the Ubiquiti UNVR NAS. Outside the lab are the workstation with the RX 7900 XTX, the MacBook Air and the Celeron Moonlight client." loading="lazy">
+<figure class="fig anim" tabindex="0">
+<div class="anim-palco">
+{% include diagramas/homelab-ambiente-en.svg %}
+</div>
+<ol class="anim-passos">
+<li>The internet comes in through the MikroTik router.</li>
+<li>Two switches: one in use and an idle 10 Gb one.</li>
+<li>Five VLANs separate the device types.</li>
+<li>In the servers VLAN: three nodes and the NAS.</li>
+<li>Outside the lab: desktop, MacBook and Moonlight client.</li>
+</ol>
 <figcaption>Lab hardware and network. The router opens five VLANs and the three nodes and the NAS sit on the servers VLAN. Node C is the only one that is not always on, and the 10 Gb switch is idle. Dashed boxes are outside the lab.</figcaption>
 </figure>
 

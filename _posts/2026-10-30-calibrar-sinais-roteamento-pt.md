@@ -62,11 +62,27 @@ flowchart LR
   classDef foco fill:#FDF0E7,stroke:#DD8452,color:#0F1B2D
   class V foco
 </pre>
+<ol class="anim-passos">
+<li data-nos="P K V">O pedido passa por duas leituras: padrões de segredo e o classificador Vela.</li>
+<li data-nos="R">As regras são aplicadas por prioridade.</li>
+<li data-nos="B">P(attack) a partir de 0,7: bloqueia.</li>
+<li data-nos="L">Segredo detectado: só modelos locais.</li>
+<li data-nos="D">P(deep) a partir de 0,85: modelo principal com raciocínio.</li>
+<li data-nos="N">Nenhuma regra: modelo principal sem raciocínio.</li>
+</ol>
 
 ## Ambiente
 
-<figure class="fig">
-<img src="{{ "/assets/img/calibrar-sinais-roteamento/ambiente-pt.svg" | relative_url }}" alt="Diagrama: cliente OpenCode envia o pedido ao roteador semântico (4 vCPU, 6 GB, sem GPU), onde o Vela-2.0-0.3B responde as perguntas de decisão; o roteador encaminha ao modelo principal Qwen3.6-35B-A3B na RX 7900 XTX e, se ele falhar, ao fallback Qwen3-14B na RX 9060 XT." loading="lazy">
+<figure class="fig anim" tabindex="0">
+<div class="anim-palco">
+{% include diagramas/calibrar-ambiente-pt.svg %}
+</div>
+<ol class="anim-passos">
+<li>O pedido do cliente chega ao roteador antes de qualquer GPU.</li>
+<li>O classificador roda em CPU e responde as perguntas de decisão.</li>
+<li>O pedido segue para o modelo principal.</li>
+<li>Se o principal falhar, o fallback atende.</li>
+</ol>
 <figcaption>Onde cada peça roda. O que olhar: a decisão acontece em CPU, num container sem GPU, antes de o pedido chegar ao modelo. É ali que fica o custo medido na última seção.</figcaption>
 </figure>
 

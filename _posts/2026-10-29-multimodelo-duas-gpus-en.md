@@ -51,8 +51,16 @@ The first version (Oct 29) said the cause was "outside the timer" and had not be
 
 ## Environment
 
-<figure class="fig">
-<img src="{{ "/assets/img/multimodelo-duas-gpus/ambiente-en.svg" | relative_url }}" alt="Host diagram: GPU 0 runs the Qwen3-14B fallback model (10.4 GB); GPU 1 runs two processes, Qwen2.5-Coder-3B code completion on port 8083 and Qwen3-Embedding-0.6B embeddings on port 8084." loading="lazy">
+<figure class="fig anim" tabindex="0">
+<div class="anim-palco">
+{% include diagramas/multimodelo-ambiente-en.svg %}
+</div>
+<ol class="anim-passos">
+<li>GPU 0 holds the router fallback.</li>
+<li>The timer that unloads idle models only reaches this GPU.</li>
+<li>GPU 1 runs a llama-server for code completion,</li>
+<li>and another for embeddings: two processes with compute queues on one card.</li>
+</ol>
 <figcaption>Model placement. GPU 0 has one process (the router fallback). GPU 1 has two independent processes, and that is where the problem showed up.</figcaption>
 </figure>
 

@@ -1,0 +1,6 @@
+---
+layout: null
+---
+[{% for p in site.posts %}
+{"titulo":{{ p.title | jsonify }},"url":{{ p.url | relative_url | jsonify }},"lang":{{ p.lang | default: site.lang | jsonify }},"resumo":{{ p.description | default: "" | jsonify }},"texto":{{ p.content | markdownify | replace: "<", " <" | strip_html | normalize_whitespace | jsonify }}}{% unless forloop.last %},{% endunless %}{% endfor %}
+]

@@ -59,8 +59,18 @@ The lab has three virtualization nodes, dozens of containers and two Kubernetes 
 <figcaption>Recent runs per automation. What to look at: the orange slice is large because the window includes almost 4 h with the model server switched off — which is why this post quotes no success rate as a design number.</figcaption>
 </figure>
 
-<figure class="fig">
-<img src="{{ '/assets/img/kagent-kubernetes-self-hosted/estados-en.svg' | relative_url }}" alt="Path of a request across six states: Request, Ready for approval, Approved, In Progress, In review (PR) and Done. Agent transitions are grey and the two human transitions, approve and merge, are red. A dashed arrow returns to the queue when the PR is closed without a merge or information is missing." loading="lazy">
+<figure class="fig anim" tabindex="0">
+<div class="anim-palco">
+{% include diagramas/kagent-estados-en.svg %}
+</div>
+<ol class="anim-passos">
+<li>The triage agent writes the specification.</li>
+<li>Only I approve.</li>
+<li>The executor opens the PR.</li>
+<li>Only I merge.</li>
+<li>The agent verifies it in the cluster.</li>
+<li>PR closed without merge, or info missing: the request goes back to the queue.</li>
+</ol>
 <figcaption>The path of a request and who moves each step. What to look at: the two red arrows are the only ones an agent cannot trigger.</figcaption>
 </figure>
 
@@ -87,8 +97,16 @@ The short answer: the resource cost is low and predictable — under 1 GiB for t
 
 Every resource figure is a single reading from the cluster metrics aggregator, not an average. That is in the limits.
 
-<figure class="fig">
-<img src="{{ '/assets/img/kagent-kubernetes-self-hosted/ambiente-en.svg' | relative_url }}" alt="Environment diagram: a Proxmox node hosts the VM with the k0s cluster, containing the controller, the UI, the tool server, the sandboxed harness, Postgres and ten MCP server pods. Outside the cluster, on the same LAN, sit the GPU model server and the internal services the MCP servers query." loading="lazy">
+<figure class="fig anim" tabindex="0">
+<div class="anim-palco">
+{% include diagramas/kagent-ambiente-en.svg %}
+</div>
+<ol class="anim-passos">
+<li>The platform keeps sessions and schedules in Postgres.</li>
+<li>Each agent runs in a sandbox, the harness.</li>
+<li>The model lives outside the cluster, behind an OpenAI API.</li>
+<li>Tools are MCP servers that query internal services.</li>
+</ol>
 <figcaption>Where each piece runs. What to look at: the model is <strong>not</strong> in the cluster — it is an external OpenAI-compatible service, and the agent cluster only holds control, tools and state.</figcaption>
 </figure>
 
@@ -123,6 +141,12 @@ flowchart LR
   classDef foco fill:#FDF0E7,stroke:#DD8452,color:#0F1B2D
   class EP foco
 </pre>
+<ol class="anim-passos">
+<li data-nos="A H ST">Each Agent points to a Harness, which defines the sandbox.</li>
+<li data-nos="MC MPC R">The ModelConfig leads to the model router, outside the cluster.</li>
+<li data-nos="MCP S">RemoteMCPServers give access to tools.</li>
+<li data-nos="EP">The EgressPolicy authorizes egress.</li>
+</ol>
 
 The highlighted object is the `EgressPolicy`: it does not make the agent work, it authorizes the agent to reach out — and it is where configuration breaks most often, as the next section shows.
 
@@ -249,6 +273,14 @@ flowchart TB
   classDef foco fill:#FDF0E7,stroke:#DD8452,color:#0F1B2D
   class H1,H2 foco
 </pre>
+<ol class="anim-passos">
+<li data-nos="S C E H1">Trigger: schedule, CronJob, alert or a human.</li>
+<li data-nos="TR EX AU DG">Agents declared in Git handle triage, execution, audit and diagnosis.</li>
+<li data-nos="MT MG MO MR MK MS">Tools are MCP servers.</li>
+<li data-nos="RO L1 L2 PU">The router picks the model by priority rules.</li>
+<li data-nos="PR ES EV">The effect is a pull request, a new state or a comment with evidence.</li>
+<li data-nos="H2 GA">A human merges, and only then does GitOps apply it to the cluster.</li>
+</ol>
 
 Two orange nodes in the diagram: those are the **two human gates**. No agent approves a request and no agent merges. All an execution agent can do on its own is open a pull request on its own branch, under allowed paths; the cluster only changes after a person accepts it.
 
@@ -284,6 +316,14 @@ sequenceDiagram
   M-->>H: final answer
   H-->>K: transcript, state and cost
 </pre>
+<ol class="anim-passos">
+<li data-msgs="1">The trigger starts the run.</li>
+<li data-msgs="2">The controller creates the session in the harness.</li>
+<li data-msgs="3 4">The model gets the tools and asks for a call.</li>
+<li data-msgs="5 6">The harness calls the MCP server.</li>
+<li data-msgs="7 8">The result goes back to the model, which answers.</li>
+<li data-msgs="9">Transcript, state and cost go back to the controller.</li>
+</ol>
 
 That is three to four round trips to the model per run, and that is where the measured 26.5 to 33.6 s go. Two practical consequences that only show up once you build it:
 
@@ -292,8 +332,18 @@ That is three to four round trips to the model per run, and that is where the me
 
 ### The executor: the model picks the action, code runs it
 
-<figure class="fig">
-<img src="{{ '/assets/img/kagent-kubernetes-self-hosted/executor-en.svg' | relative_url }}" alt="State machine of the update executor: free-space check of at least 500 MB, snapshot, upgrade, verification and Done. From the upgrade step an orange branch, failed in 21 seconds, leads to an automatic rollback in 82 seconds and then back to the queue, with no retry loop." loading="lazy">
+<figure class="fig anim" tabindex="0">
+<div class="anim-palco">
+{% include diagramas/kagent-executor-en.svg %}
+</div>
+<ol class="anim-passos">
+<li>First, it checks for at least 500 MB free.</li>
+<li>Takes a snapshot.</li>
+<li>Runs the upgrade.</li>
+<li>Verifies and, if it passes, finishes.</li>
+<li>In the real test the upgrade failed after 21 s and rollback took 82 s.</li>
+<li>The item returns to the queue, with no retry loop.</li>
+</ol>
 <figcaption>The update executor is a fixed playbook. What to look at: the orange branch — in the real run the upgrade failed in 21 s and the automatic rollback restored the container in 82 s.</figcaption>
 </figure>
 

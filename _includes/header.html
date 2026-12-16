@@ -5,6 +5,7 @@
     <a class="site-title" rel="author" href="{% if en %}{{ "/en/" | relative_url }}{% else %}{{ "/" | relative_url }}{% endif %}">
       <img class="site-avatar" src="{{ "/assets/img/perfil-192.jpg" | relative_url }}" width="32" height="32" alt="">{{ site.title | escape }}</a>
     <nav class="site-nav nav-simples">
+      <button type="button" class="busca-botao" data-abre-busca>{% if en %}Search{% else %}Buscar{% endif %} <kbd>Ctrl K</kbd></button>
       {%- if en -%}
       <a class="page-link" href="{{ "/en/#posts" | relative_url }}">Posts</a>
       <a class="page-link" href="{{ "/en/about/" | relative_url }}">Résumé</a>
@@ -17,3 +18,9 @@
     </nav>
   </div>
 </header>
+<dialog id="busca" class="busca" data-indice="{{ "/busca.json" | relative_url }}" aria-label="{% if en %}Search posts{% else %}Buscar posts{% endif %}">
+  <input type="search" placeholder="{% if en %}Search posts…{% else %}Buscar nos posts…{% endif %}" autocomplete="off">
+  <ol></ol>
+  <p class="busca-aviso" role="status"></p>
+</dialog>
+<script src="{{ "/assets/js/busca.js" | relative_url }}" defer></script>

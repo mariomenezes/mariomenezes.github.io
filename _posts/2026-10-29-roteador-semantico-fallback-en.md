@@ -42,6 +42,11 @@ flowchart LR
   R -->|"priority 1"| X["main model (24 GB)"]
   R -->|"on failure"| F["14B fallback (16 GB)"]
 </pre>
+<ol class="anim-passos">
+<li data-nos="C R">OpenCode talks to the router.</li>
+<li data-nos="X">Priority 1 is the main model.</li>
+<li data-nos="F">If it fails, the 14B fallback takes over.</li>
+</ol>
 
 The configuration has prioritized routes. One blocks requests with direct prompt-injection patterns aimed at the assistant, another sends requests with sensitive data to local models only, another sends investigation or design requests to the large model with reasoning, and the last is the default route: the main model, with the 14B model as the alternative.
 

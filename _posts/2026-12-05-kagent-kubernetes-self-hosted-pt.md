@@ -59,8 +59,18 @@ O laboratório tem três nós de virtualização, dezenas de contêineres e dois
 <figcaption>Execuções recentes por automação. O que olhar: a fatia laranja é grande porque a janela inclui quase 4 h com o servidor de modelos desligado — por isso este post não cita taxa de sucesso como número do desenho.</figcaption>
 </figure>
 
-<figure class="fig">
-<img src="{{ '/assets/img/kagent-kubernetes-self-hosted/estados-pt.svg' | relative_url }}" alt="Caminho de um pedido em seis estados: Pedido, Pronto para aprovar, Aprovado, In Progress, Em revisão (PR) e Done. As transições de agent estão em cinza e as duas transições humanas, aprovar e dar merge, em vermelho. Uma seta tracejada volta para a fila quando o PR é fechado sem merge ou falta informação." loading="lazy">
+<figure class="fig anim" tabindex="0">
+<div class="anim-palco">
+{% include diagramas/kagent-estados-pt.svg %}
+</div>
+<ol class="anim-passos">
+<li>O agent de triagem escreve a especificação.</li>
+<li>Só eu aprovo.</li>
+<li>O executor abre o PR.</li>
+<li>Só eu faço o merge.</li>
+<li>O agent verifica no cluster.</li>
+<li>PR fechado sem merge, ou falta informação: o pedido volta para a fila.</li>
+</ol>
 <figcaption>O caminho de um pedido e quem move cada passo. O que olhar: as duas setas vermelhas são as únicas que um agent não consegue acionar.</figcaption>
 </figure>
 
@@ -87,8 +97,16 @@ A resposta curta: o preço em recursos é baixo e previsível — menos de 1 GiB
 
 Cada medição de recurso vem de uma leitura instantânea do agregador de métricas do cluster, não de uma média. Isso está nos limites.
 
-<figure class="fig">
-<img src="{{ '/assets/img/kagent-kubernetes-self-hosted/ambiente-pt.svg' | relative_url }}" alt="Diagrama do ambiente: um nó Proxmox hospeda a VM com o cluster k0s, onde ficam o controller, a UI, o servidor de ferramentas, o harness em sandbox, o Postgres e dez pods de servidores MCP. Fora do cluster, na mesma rede local, estão o servidor de modelos em GPU e os serviços internos que os MCPs consultam." loading="lazy">
+<figure class="fig anim" tabindex="0">
+<div class="anim-palco">
+{% include diagramas/kagent-ambiente-pt.svg %}
+</div>
+<ol class="anim-passos">
+<li>A plataforma guarda sessões e schedules no Postgres.</li>
+<li>Cada agent roda num sandbox, o harness.</li>
+<li>O modelo fica fora do cluster, atrás de uma API OpenAI.</li>
+<li>As ferramentas são servidores MCP que consultam serviços internos.</li>
+</ol>
 <figcaption>Onde cada peça roda. O que olhar: o modelo <strong>não</strong> está no cluster — ele é um serviço externo compatível com OpenAI, e o cluster de agents só guarda controle, ferramentas e estado.</figcaption>
 </figure>
 
@@ -123,6 +141,12 @@ flowchart LR
   classDef foco fill:#FDF0E7,stroke:#DD8452,color:#0F1B2D
   class EP foco
 </pre>
+<ol class="anim-passos">
+<li data-nos="A H ST">Cada Agent aponta para um Harness, que define o sandbox.</li>
+<li data-nos="MC MPC R">O ModelConfig leva ao roteador de modelos, externo ao cluster.</li>
+<li data-nos="MCP S">Os RemoteMCPServer dão acesso às ferramentas.</li>
+<li data-nos="EP">A EgressPolicy autoriza a saída.</li>
+</ol>
 
 O objeto destacado é a `EgressPolicy`: ela não faz o agent funcionar, ela o autoriza a sair — e é onde a configuração mais quebra, como mostra a seção seguinte.
 
@@ -249,6 +273,14 @@ flowchart TB
   classDef foco fill:#FDF0E7,stroke:#DD8452,color:#0F1B2D
   class H1,H2 foco
 </pre>
+<ol class="anim-passos">
+<li data-nos="S C E H1">Acionamento: schedule, CronJob, alerta ou um humano.</li>
+<li data-nos="TR EX AU DG">Os agents, declarados em Git, fazem triagem, execução, auditoria e diagnóstico.</li>
+<li data-nos="MT MG MO MR MK MS">As ferramentas são servidores MCP.</li>
+<li data-nos="RO L1 L2 PU">O roteador escolhe o modelo por regra de prioridade.</li>
+<li data-nos="PR ES EV">O efeito é um pull request, um novo estado ou um comentário com evidência.</li>
+<li data-nos="H2 GA">Um humano faz o merge, e só então o GitOps aplica no cluster.</li>
+</ol>
 
 Dois pontos laranja no diagrama: eles são as **duas travas humanas**. Nenhum agent aprova um pedido e nenhum agent faz merge. Tudo que um agent de execução consegue fazer sozinho é abrir um pull request em um branch próprio, em caminhos permitidos; o efeito no cluster só existe depois que uma pessoa aceita.
 
@@ -284,6 +316,14 @@ sequenceDiagram
   M-->>H: resposta final
   H-->>K: transcrição, estado e custo
 </pre>
+<ol class="anim-passos">
+<li data-msgs="1">O gatilho dispara a execução.</li>
+<li data-msgs="2">O controller cria a sessão no harness.</li>
+<li data-msgs="3 4">O modelo recebe as ferramentas e pede uma chamada.</li>
+<li data-msgs="5 6">O harness chama o servidor MCP.</li>
+<li data-msgs="7 8">O resultado volta ao modelo, que responde.</li>
+<li data-msgs="9">Transcrição, estado e custo voltam ao controller.</li>
+</ol>
 
 São três a quatro idas ao modelo por rodada, e é aí que vão os 26,5 a 33,6 s medidos. Duas consequências práticas que só aparecem quando se monta isso:
 
@@ -292,8 +332,18 @@ São três a quatro idas ao modelo por rodada, e é aí que vão os 26,5 a 33,6 
 
 ### O executor: o modelo escolhe a ação, o código executa
 
-<figure class="fig">
-<img src="{{ '/assets/img/kagent-kubernetes-self-hosted/executor-pt.svg' | relative_url }}" alt="Máquina de estados do executor de updates: verificação de espaço livre maior ou igual a 500 MB, snapshot, upgrade, verificação e Done. Do passo de upgrade sai um ramo laranja, falhou em 21 segundos, para rollback automático em 82 segundos e depois volta para a fila, sem reexecutar em laço." loading="lazy">
+<figure class="fig anim" tabindex="0">
+<div class="anim-palco">
+{% include diagramas/kagent-executor-pt.svg %}
+</div>
+<ol class="anim-passos">
+<li>Primeiro, confere se há pelo menos 500 MB livres.</li>
+<li>Tira um snapshot.</li>
+<li>Faz o upgrade.</li>
+<li>Verifica e, se passar, conclui.</li>
+<li>No teste real, o upgrade falhou em 21 s e o rollback levou 82 s.</li>
+<li>O item volta para a fila, sem reexecutar em laço.</li>
+</ol>
 <figcaption>O executor de atualizações é um playbook fixo. O que olhar: o ramo laranja — na execução real, o upgrade falhou em 21 s e o rollback automático devolveu o contêiner ao estado anterior em 82 s.</figcaption>
 </figure>
 

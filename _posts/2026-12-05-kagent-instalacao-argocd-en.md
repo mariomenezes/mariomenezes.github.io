@@ -2,6 +2,7 @@
 title: "Installing kagent 1.0 with ArgoCD: six charts, a local model and the 16 agents running today"
 lang: en
 permalink: /en/2026/12/05/kagent-instalacao-argocd/
+image: /assets/img/kagent-instalacao-argocd/cover-en.png
 description: "Step-by-step GitOps installation of kagent 1.0 (an ApplicationSet with six charts in sync waves), wiring it to a local model, what each of the 16 agents does, and what the 269 most recent scheduled runs show."
 resumo: "How to set up kagent 1.0 with ArgoCD: six charts in order, a local model outside the cluster, a first agent and a schedule. Plus what the 16 agents do and the measured success rate, with the outage that skews it."
 ---
@@ -63,6 +64,14 @@ flowchart LR
   SH --> G1["24 GB GPU"]
   SH -.->|"fallback"| G2["2 x 16 GB GPUs"]
 </pre>
+<ol class="anim-passos">
+<li data-nos="GIT A">ArgoCD reads the Git repository.</li>
+<li data-nos="CRD">The CRDs go in first.</li>
+<li data-nos="SUB">Then Substrate.</li>
+<li data-nos="K AG">Only then kagent, with agents and schedules.</li>
+<li data-nos="M">Agents reach tools over MCP.</li>
+<li data-nos="SH G1 G2">The model is called through a shim, with failover to the 16 GB GPUs.</li>
+</ol>
 
 *Figure 1. The ApplicationSet waves follow the dependencies: CRDs, then Substrate, then kagent. The agents are applied by other ArgoCD Apps, one per directory.*
 

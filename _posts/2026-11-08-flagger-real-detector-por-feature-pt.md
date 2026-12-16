@@ -41,8 +41,15 @@ Na [avaliação anterior]({{ "/pt/2026/10/28/gray-failure-canary-istio/" | relat
 
 ## Ambiente
 
-<figure class="fig">
-<img src="{{ "/assets/img/flagger-real-detector-por-feature/ambiente-pt.svg" | relative_url }}" alt="Diagrama: um host Proxmox com dois clusters k0s; em cada um, Flagger 1.45.0, o par app-fl-primary e app-fl (canary), um gerador de carga com dois pods e um Prometheus com retenção de 72 horas. O runner e o coletor rodam fora dos clusters." loading="lazy">
+<figure class="fig anim" tabindex="0">
+<div class="anim-palco">
+{% include diagramas/flagger-ambiente-pt.svg %}
+</div>
+<ol class="anim-passos">
+<li>O gerador de carga chama o mesmo app, com metade das requisições em x-canary.</li>
+<li>O Prometheus de cada cluster guarda 72 horas de métricas.</li>
+<li>Em cada cluster, o Flagger decide promover ou reverter.</li>
+</ol>
 <figcaption>O mesmo laboratório, montado duas vezes. Cada cluster roda as mesmas execuções em paralelo, e os resultados são somados (15 + 15 por cenário).</figcaption>
 </figure>
 
@@ -62,8 +69,18 @@ Na [avaliação anterior]({{ "/pt/2026/10/28/gray-failure-canary-istio/" | relat
 
 O Flagger cria `app-fl-primary` (a versão estável) e passa a tratar o Deployment `app-fl` como canary. Usei o modo A/B dele: requisições com o header `x-canary: insider` vão para o canary, as outras para o primary. O gerador põe o header em metade das requisições, o que reproduz o 50/50 do laboratório original.
 
-<figure class="fig">
-<img src="{{ "/assets/img/flagger-real-detector-por-feature/arquitetura-pt.svg" | relative_url }}" alt="Diagrama de arquitetura. Dentro do cluster: o gerador de carga manda requisições ao sidecar Envoy, que envia as sem header ao app-fl-primary (versão atual) e as com o header x-canary ao app-fl (canary, versão nova com a falha). O Prometheus lê as métricas dos dois lados: do cliente, por função, e do destino, da versão inteira. O Flagger lê o Prometheus e promove ou reverte a versão. Fora do cluster, o runner liga a falha pelo endpoint admin do app, e o detector lê o Prometheus por port-forward e dá o alarme por função." loading="lazy">
+<figure class="fig anim" tabindex="0">
+<div class="anim-palco">
+{% include diagramas/flagger-arquitetura-pt.svg %}
+</div>
+<ol class="anim-passos">
+<li>A carga passa pelo sidecar Envoy.</li>
+<li>Metade vai para a versão atual e metade para o canary.</li>
+<li>O runner liga a falha em 10% do dashboard, por 8 minutos.</li>
+<li>O Prometheus registra as mesmas requisições pelos dois lados.</li>
+<li>O Flagger olha a versão inteira e decide promover ou reverter.</li>
+<li>O detector olha função por função e dispara o alarme.</li>
+</ol>
 <figcaption>As mesmas requisições, lidas de dois lados do Prometheus. O Flagger usa as métricas do destino, da versão inteira, e decide promover ou reverter. O meu detector usa as do cliente, com o rótulo de função, e só dá o alarme. O runner e o detector rodam fora do cluster. O cluster b é idêntico.</figcaption>
 </figure>
 

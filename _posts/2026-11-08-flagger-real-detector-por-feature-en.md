@@ -41,8 +41,15 @@ In the [previous evaluation]({{ "/en/2026/10/28/gray-failure-canary-istio/" | re
 
 ## Environment
 
-<figure class="fig">
-<img src="{{ "/assets/img/flagger-real-detector-por-feature/ambiente-en.svg" | relative_url }}" alt="Diagram: one Proxmox host with two k0s clusters; each runs Flagger 1.45.0, the app-fl-primary and app-fl (canary) pair, a load generator with two pods and a Prometheus with 72 hours of retention. The runner and collector run outside the clusters." loading="lazy">
+<figure class="fig anim" tabindex="0">
+<div class="anim-palco">
+{% include diagramas/flagger-ambiente-en.svg %}
+</div>
+<ol class="anim-passos">
+<li>The load generator calls the same app, half the requests with x-canary.</li>
+<li>Each cluster’s Prometheus keeps 72 hours of metrics.</li>
+<li>In each cluster, Flagger decides to promote or roll back.</li>
+</ol>
 <figcaption>The same lab, built twice. Each cluster runs the same experiments in parallel, and the results are added up (15 + 15 per scenario).</figcaption>
 </figure>
 
@@ -62,8 +69,18 @@ In the [previous evaluation]({{ "/en/2026/10/28/gray-failure-canary-istio/" | re
 
 Flagger creates `app-fl-primary` (the stable version) and treats the `app-fl` Deployment as the canary. I used its A/B mode: requests with the `x-canary: insider` header go to the canary, the rest to the primary. The generator adds the header to half of the requests, which reproduces the 50/50 split of the original lab.
 
-<figure class="fig">
-<img src="{{ "/assets/img/flagger-real-detector-por-feature/arquitetura-en.svg" | relative_url }}" alt="Architecture diagram. Inside the cluster: the load generator sends requests to the Envoy sidecar, which sends the ones without a header to app-fl-primary (current version) and the ones with the x-canary header to app-fl (canary, new version with the fault). Prometheus reads metrics from both sides: client side, per function, and destination side, whole version. Flagger reads Prometheus and promotes or rolls back the version. Outside the cluster, the runner turns the fault on through the app's admin endpoint, and the detector reads Prometheus over a port-forward and raises a per-function alarm." loading="lazy">
+<figure class="fig anim" tabindex="0">
+<div class="anim-palco">
+{% include diagramas/flagger-arquitetura-en.svg %}
+</div>
+<ol class="anim-passos">
+<li>Load goes through the Envoy sidecar.</li>
+<li>Half goes to the current version and half to the canary.</li>
+<li>The runner turns on the fault in 10% of dashboard requests for 8 minutes.</li>
+<li>Prometheus records the same requests from both sides.</li>
+<li>Flagger looks at the whole version and decides to promote or roll back.</li>
+<li>The detector looks function by function and raises the alarm.</li>
+</ol>
 <figcaption>The same requests, read from two sides of Prometheus. Flagger uses destination-side, whole-version metrics and decides to promote or roll back. My detector uses client-side metrics with the function label and only raises an alarm. The runner and the detector run outside the cluster. Cluster b is identical.</figcaption>
 </figure>
 

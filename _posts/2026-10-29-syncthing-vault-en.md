@@ -41,6 +41,11 @@ flowchart LR
   H -->|"send"| R["receive-only replica (RAG)"]
   M["other devices"] <-->|"pending"| H
 </pre>
+<ol class="anim-passos">
+<li data-nos="P H">The work PC and the hub sync files both ways.</li>
+<li data-nos="R">The hub only sends to the receive-only replica used by the RAG.</li>
+<li data-nos="M">The other devices are still pending.</li>
+</ol>
 
 ## Why rebuild
 

@@ -44,6 +44,12 @@ flowchart LR
   X -. "connection hangs until the 10 s timeout" .-> E
   I["cluster A istiod"] -->|"discovers cluster B pods (multi-primary)"| E
 </pre>
+<ol class="anim-passos">
+<li data-nos="C E I">istiod hands the client Envoy the endpoints from both clusters.</li>
+<li data-nos="A">Endpoint 1, the local pod: reply in 2 ms.</li>
+<li data-nos="X">Endpoint 2: a cluster B IP that does not exist in cluster A.</li>
+<li data-nos="E">The connection hangs until the 10 s timeout.</li>
+</ol>
 
 In multi-primary, each istiod reads the Services and endpoints of both clusters and hands Envoy every endpoint of a host with the same name. With different IP ranges and routing between clusters, that is what makes cross-cluster load balancing work. With the same range and no routing, the remote pod IP points nowhere from here. Since no outlier detection was configured, Envoy kept considering that endpoint healthy.
 
