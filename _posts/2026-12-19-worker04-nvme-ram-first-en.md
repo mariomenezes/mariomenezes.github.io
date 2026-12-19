@@ -1,33 +1,33 @@
 ---
-title: "From disk to RAM: how I cut 36 TB a week of reads on worker04 (and why Strata did not make it)"
+title: "36 TB a week of reads nobody saw: the Proxmox, LXC and ZFS tuning that zeroed my homelab's disk"
 lang: en
 permalink: /en/2026/12/19/worker04-nvme-ram-first/
-description: "A 125B model with experts on the CPU was reading 250 MB/s from NVMe all day. Duplicated ZFS cache, mmap and the wrong NVMe were the cause. What I changed, the result, the llama.cpp flag sweep and the Strata Balanced test."
+description: "A 125B model with experts on the CPU was reading 250 MB/s from NVMe with no alert. Duplicated ZFS cache, mmap and the wrong NVMe were the cause. What I changed in Proxmox/LXC, the result and how I plan to monitor it."
 image: /assets/img/worker04-nvme-ram-first/cover-en.png
 ---
 
 *[Leia em português]({{ "/pt/2026/12/19/worker04-nvme-ram-first/" | relative_url }})*
 
-<p class="status"><span class="pill">Homelab · worker04</span> <span>llama.cpp (Vulkan) · ZFS · Proxmox/LXC · work done on 19 December 2026</span></p>
+<p class="status"><span class="pill">Homelab · worker04</span> <span>Proxmox/LXC · ZFS · NVMe · work done on 19 December 2026</span></p>
 
-<p class="lead">The planner in my homelab, a Qwen3.8 125B at Q2_0 with part of the experts on the CPU, was reading about 250 MB/s from NVMe non-stop, roughly 36 TB a week. I changed where the models live and how they are loaded, and steady-state reads dropped to near zero. Planner prefill went from 22 to about 62 tok/s. While at it, I tested llama.cpp against Strata Balanced on the executor, and Strata lost.</p>
+<p class="lead">The planner in my homelab, a Qwen3.8 125B at Q2_0 with part of the experts on the CPU, was reading about 250 MB/s from NVMe non-stop, roughly 36 TB a week, and nothing alerted. The service answered normally; only the disk was working overtime. I changed where the models live, how they are loaded and how much cache ZFS uses, and steady-state reads dropped to near zero. Prefill went from 22 to ~62 tok/s.</p>
 
 <div class="key" markdown="1">
 **In short**
 
-- **Cause:** the CT300 rootfs is a `.raw` file on ZFS, accessed through `loop0`. The same data was cached twice (host and guest), and the guest cache was smaller than the planner's working set. The result was mmap thrashing.
-- **The NVMe was wrong too:** the old pool sat on a chipset NVMe that shares its uplink with the graphics card. The models moved to the NVMe attached directly to the CPU.
-- **Fix:** a sparse zvol with journal-less ext4, bind-mounted into the container, `zfs_arc_max` from 8 GiB to 2 GiB, and the planner running with `--load-mode mmap+mlock`.
-- **Result:** steady-state reads from ~250 MB/s to ~0. Planner prefill from 22 to ~62 tok/s; generation stays at 12–14 tok/s.
-- **Executor (XTX):** none of the 7 llama.cpp flag variations beat the 3% criterion consistently. I kept it as it was.
-- **Strata Balanced:** worse than llama.cpp on the same card (decode ~60 vs 68–86 tok/s; prefill ~900 vs ~2,550). Not adopted.
+- **Silent:** no service failed. The only symptom was disk consumption, 36 TB a week read from an NVMe.
+- **Cause:** the CT300 rootfs is a `.raw` file on ZFS, accessed through `loop0`. The same data was cached twice (host and guest), and the guest cache was smaller than the planner's working set. The result was mmap thrashing, on an NVMe that also shares its uplink with the graphics card.
+- **Fix:** a sparse zvol with ext4 on the CPU-attached NVMe, `zfs_arc_max` from 8 GiB to 2 GiB and the planner with `--load-mode mmap+mlock`.
+- **Result:** steady-state reads from ~250 MB/s to ~0. Prefill from 22 to ~62 tok/s; generation at 12–14 tok/s.
+- **So it does not happen again:** four monitoring signals, not implemented yet. The next post implements them and reproduces the problem to test the alert.
+- The llama.cpp versus Strata Balanced comparison I ran along the way became [its own post]({{ "/en/2026/12/19/llamacpp-vs-strata-xtx/" | relative_url }}).
 </div>
 
 <div class="tiles">
 <div class="tile"><div class="tile-value">250 → ~0</div><div class="tile-label">MB/s of planner disk reads, steady state</div></div>
 <div class="tile foco"><div class="tile-value">22 → 62</div><div class="tile-label">tok/s planner prefill (5.8k-token probe)</div></div>
 <div class="tile"><div class="tile-value">36 TB</div><div class="tile-label">read per week from the NVMe before the change</div></div>
-<div class="tile neutro"><div class="tile-value">0 of 7</div><div class="tile-label">llama.cpp flag variations adopted on the executor</div></div>
+<div class="tile neutro"><div class="tile-value">2 caches</div><div class="tile-label">for the same file: the host's and the guest's</div></div>
 </div>
 
 * TOC
@@ -98,64 +98,49 @@ After the change, steady-state planner disk reads sit near zero. Prefill, measur
 
 One honest caveat: in the first window of requests after the planner starts there are still some reads, up to about 7 GB. After that it drops to zero.
 
-## The flag sweep on the executor
+## Why nobody saw it, and what I will monitor
 
-The executor runs Qwen4 IQ4_XS with 128k context on the XTX, via Vulkan. I ran flag variations with the median of three measurements, but runs carry about 10% noise between rounds because production agents keep using the machine. I took a consistent 3% gain as the bar.
+Nothing failed. The planner answered, the container came up and no service went down. What existed was disk consumption nobody was looking at: 36 TB a week, on an NVMe, to read a file that should have been in memory. A "is it down?" alert does not catch that. A behavior alert does.
 
-| test | prose (tok/s) | code (tok/s) | prefill (tok/s) | note |
-|---|---|---|---|---|
-| base (spec 2, ub 1024) | 67.6 | 84.9 | 2533 | another base run gave 55.8 / 70.2 |
-| spec 1 | 72.1 | 83.2 | 2528 | within noise |
-| spec 3 | 61.6 | 84.2 | 2508 | worse |
-| no spec | 63.4 | 63.2 | 2840 | speculation (MTP) helps code |
-| ub 512 | 67.5 | 87.1 | 2242 | worse prefill |
-| ub 2048, b 4096 | 67.9 | 85.4 | 2630 | uses 25.1 GB of VRAM: overflows, discarded |
-| KV q4_0 | 70.0 | 89.2 | 2383 | +3–5%, but loses quality: not applied |
-| lazy-mode (mmap) | 26.6 | 44.9 | n/a | disk read on every token |
-
-Nothing cleared the bar consistently, so the executor flags stayed as they were. The only clear result is a negative one: lazy-mode with mmap cuts generation to less than half.
+What I plan to monitor, **not implemented yet**:
 
 <figure class="anim" tabindex="0">
 <div class="anim-palco">
-{% include diagramas/sweep-en.svg %}
+{% include diagramas/monitoramento-en.svg %}
 </div>
 <ol class="anim-passos">
-<li>Each flag variation (spec, ub, KV, lazy-mode) runs three times, and the median counts.</li>
-<li>Noise between runs is ~10%, so the bar is a gain of at least 3% that holds up.</li>
-<li>None of the 7 variations passed: KV q4_0 loses quality, ub 2048 overflows VRAM and lazy-mode tanks generation.</li>
-<li>Strata Balanced lost too (decode ~60 vs 68–86 tok/s) and was not adopted.</li>
+<li>Sustained NVMe reads: the rate of bytes read, watched over an hour.</li>
+<li>Cache thrash signals: page faults that go to disk, the guest's inactive cache and the ARC size.</li>
+<li>Accumulated wear: bytes read per week from the SMART counters, by trend.</li>
+<li>Post-change check: after a reboot, did the zvol mount?</li>
+<li>Everything goes to Prometheus, and the alert fires on behavior, not on failure.</li>
 </ol>
-<figcaption>Figure 3. How I decided what to change on the executor.</figcaption>
+<figcaption>Figure 3. The four signals that would have shown the problem on day one.</figcaption>
 </figure>
 
-## The Strata Balanced test
+1. **Sustained NVMe reads.** `rate(node_disk_read_bytes_total[1h])` on the host, alerting when it stays above a threshold for more than 30 minutes. It is the query the pending measurement already uses, and it would have shown the 250 MB/s on day one.
+2. **Cache thrash signals.** `node_vmstat_pgmajfault` (page faults that go to disk), the guest's `node_memory_Inactive_file_bytes` compared to the planner's working set, and the ARC size.
+3. **Accumulated wear.** Bytes read and written per week from the NVMe's SMART counters, watching the trend rather than a fixed limit.
+4. **Post-change check.** After any worker04 reboot, verify that `/nvme0/llmext4` mounted. If the zvol does not mount, the CT mounts are empty and the services do not start.
 
-With the machine in a clean state, I checked whether Strata was worth switching to on the executor. I tested version 0.2.34 (engine 0.1.84/0.1.85) with Qwen4-35B-A3B Balanced, 128k, 1 slot, on the XTX, with the models already on ext4.
-
-- **Decode:** ~60 tok/s (range 55 to 64), against 68–86 for llama.cpp.
-- **Cold prefill:** ~830–940 tok/s, against ~2,550.
-- **Experts:** 8,421 of 10,240 pairs fit in VRAM; about 18% go to RAM/CPU.
-- **MTP:** Strata turns it off by itself, saying that on AMD the draft does not speed things up when the experts do not fit. `--mtp on` and `--drafting mtp` do not enable it.
-- `--ple-io mmap` made no difference.
-
-Verdict: not adopted. For anyone trying it on the 7900 XTX, a few things from Strata's docs that cost me time: use the Linux `rx7900` package (gfx1100, bundled ROCm 7.10); the Control only enables the RDNA2/3 tuning if there is no other Radeon in the machine, and here there is a 9060 XT; the guard only accepts "RX 7900 XT", not XTX; and the hipBLASLt table ships disabled (`STRATA_HIPBLASLT_TABLE=on`).
-
-Also, Strata Balanced and the planner cannot coexist: with the planner mlocked (40 GB), only 7 to 10 GB stay free in the container.
+I have not set the thresholds yet. I will calibrate them with the 24–48 hour measurements that are still pending, because a limit guessed today would just be one more unvalidated number.
 
 ## The traps, so I do not repeat them
 
-1. **`HSA_OVERRIDE_GFX_VERSION=12.0.0` in CT300's `/etc/environment`.** It is there for the 9060 XT. Any HIP process launched over SSH inherits it and hangs on the XTX, with the GPU at 100% and no progress. Always `unset` it or use `env -u`. systemd services do not inherit it. This explains the old "build-hip-multi hangs on the XTX".
-2. **ZFS with `recordsize=1M`, `primarycache=metadata` and small-chunk mmap** causes huge read amplification: Strata read over 1 TB in 7 minutes and tripped the watchdog. `primarycache=all` helps, but mmap on ZFS is still slow, single-threaded. For llama.cpp, which reads sequentially, big ZFS works; ext4 on a zvol is safer for everything.
-3. **`pkill -f <pattern>` over SSH kills your own remote shell** if the pattern appears in the command line. Use `pgrep -x` or `ps | grep [x]`.
-4. **The host has no SSH key for the container.** Use `pct exec 300 --` or run from the Mac.
-5. **`pct set -mpN` requires restarting the CT**, which takes down executor, planner, fim and embed for one to two minutes plus load time.
-6. **Benchmarking with production agents running is noisy**, about 10%, and the planner benchmark also competes with real traffic.
+1. **ZFS with `recordsize=1M`, `primarycache=metadata` and small-chunk mmap** causes huge read amplification: in one test a process read over 1 TB in 7 minutes and tripped the watchdog. `primarycache=all` helps, but mmap on ZFS is still slow, single-threaded. ext4 on a zvol is safer for everything.
+2. **`pkill -f <pattern>` over SSH kills your own remote shell** if the pattern appears in the command line. Use `pgrep -x` or `ps | grep [x]`.
+3. **The host has no SSH key for the container.** Use `pct exec 300 --` or run from the Mac.
+4. **`pct set -mpN` requires restarting the CT**, which takes down executor, planner, fim and embed for one to two minutes plus load time.
+5. **Benchmarking with production agents running is noisy**, about 10%, and the planner benchmark also competes with real traffic.
+6. **Tight memory.** With the planner locked in RAM (40 GB), only 7 to 10 GB stay free in the container.
 
 ## What is still open
 
 - Delete the `nvme0/llm` dataset (166 GB, intermediate copy) and the old `unused0` disk (300 GB, 137 GB used), once I confirm.
-- After any worker04 reboot, check `df /nvme0/llmext4`. If the zvol does not mount, the CT mounts are empty and the services do not start. That is the price of `nofail`.
-- Measure the read volume again through Prometheus in 24–48 hours, using `rate(node_disk_read_bytes_total[1h])` on the host instance.
+- After any worker04 reboot, check `df /nvme0/llmext4`.
+- Measure the read volume again in Prometheus in 24–48 hours, using `rate(node_disk_read_bytes_total[1h])` on the host instance.
 - One possible planner gain I did not test: `--moe-cache-mib` and `--moe-cache-cpu-share`. The project notes say never to use them on the XTX.
 
-The lesson I take away is the oldest one: before tuning flags, look at where the data lives. The real gain came from removing a duplicated cache layer and putting the model on the right disk. Flags moved nothing.
+## Next post
+
+The lesson I take away is the oldest one: before tuning flags, look at where the data lives. In the next post I will implement these alerts in Prometheus, build the before-and-after dashboard and reproduce the problem in a controlled way, to confirm the alert fires before I notice.
