@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Figuras e capas dos dois posts, a partir de data/. uso: figuras.py <pasta de saida>  (precisa de matplotlib)"""
+"""Figuras dos dois posts, a partir de data/. uso: figuras.py <pasta de saida>  (precisa de matplotlib)"""
 import sys
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 
-from estilo import ANTIGO, ESCURO, FAIXA_REF, FOCO, NEUTRO, REF, TEXTO2, capa, num, salvar, subtitulo, tela, virgula
+from estilo import ANTIGO, ESCURO, FAIXA_REF, FOCO, NEUTRO, REF, TEXTO2, num, salvar, subtitulo, tela, virgula
 from tabelas import DATA, jsonl, paired, per_question, phase2, summary
 
 OUT = Path(sys.argv[1])
@@ -23,8 +23,8 @@ def q(mo, m, field="correcao", cat=None):
     return per_question(F2, mo, m, field, cat)
 
 
-def arquivo(nome, lang, ext="svg"):
-    return str(OUT / f"{nome}-{lang}.{ext}")
+def arquivo(nome, lang):
+    return str(OUT / f"{nome}-{lang}.svg")
 
 
 def fase1(lang):
@@ -111,31 +111,8 @@ def contexto_tamanho(lang):
     salvar(fig, arquivo("contexto-tamanho", lang))
 
 
-def capas(lang):
-    def m1(ax):
-        v = [summary(f1(m, "recall@10"))[0] for m in ("m2", "m3", "m4", "m5", "m6")]
-        ax.bar(["M2", "M3", "M4", "M5", "M6"], v, color=[REF, REF, REF, FOCO, REF], width=.6)
-        ax.set_ylim(0, 118); ax.set_yticks([])
-        for i, x in enumerate(v):
-            ax.text(i, x + 3, f"{x:.0f}%", ha="center", color="white", fontsize=13)
-
-    def m2(ax):
-        dados = [("4B", "4b", "m0"), ("4B + RAG", "4b", "best"), ("Sonnet", "sonnet", "m0"), ("Sonnet + RAG", "sonnet", "best")]
-        v = [summary(q(mo, m))[0] for _, mo, m in dados]
-        ax.barh([d[0] for d in dados][::-1], v[::-1], color=[FOCO, FOCO, REF, REF], height=.6)
-        ax.set_xlim(0, 112); ax.set_xticks([]); ax.tick_params(labelsize=13, colors="#C9D3E0")
-        for i, x in enumerate(v[::-1]):
-            ax.text(x + 2, i, f"{x:.0f}%", va="center", color="white", fontsize=13)
-    a = {"pt": ("Cinco formas de buscar\nnas minhas notas", "O reranker pôs a nota certa em 1º mais vezes.\nSeguir links não ajudou.\nRecall@10 em 73 perguntas"),
-         "en": ("Five ways to search\nmy notes", "The reranker put the right note first more often.\nFollowing links did not help.\nRecall@10 over 73 questions")}[lang]
-    b = {"pt": ("Nos fatos, contexto pesou\nmais que tamanho", "Um 4B com busca acertou mais que o Sonnet\nsem contexto, e inventou mais.\nAcerto em 90 perguntas"),
-         "en": ("For facts, context mattered\nmore than size", "A 4B with search beat Sonnet without context,\nand made up more.\nCorrectness over 90 questions")}[lang]
-    capa(arquivo("capa-post1", lang, "png"), *a, m1)
-    capa(arquivo("capa-post2", lang, "png"), *b, m2)
-
-
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     for lang in ("pt", "en"):
-        for f in (fase1, pares, acerto_invencao, contexto_tamanho, capas):
+        for f in (fase1, pares, acerto_invencao, contexto_tamanho):
             f(lang)

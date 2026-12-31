@@ -22,6 +22,7 @@ As notas originais, as perguntas e o texto das respostas **não estão aqui**: d
 ```bash
 python3 scripts/tabelas.py                 # sem dependências
 python3 scripts/figuras.py /tmp/figuras    # precisa de matplotlib
+python3 scripts/midia.py /tmp/videos /tmp/capas    # precisa de Pillow, ffmpeg e uma fonte em FONTE
 ```
 
 Saída esperada: "M5 busca" com acerto de 50, 56, 77 e 82 para 4B, 9B, 35B e Sonnet.
