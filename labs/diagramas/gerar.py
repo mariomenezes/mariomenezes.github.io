@@ -148,6 +148,21 @@ D = {
          ('v1 v2 v3 v4 v5', 'Cinco VLANs separam os tipos de dispositivo.|Five VLANs separate the device types.'),
          ('v2 na nb nc nas', 'Na VLAN de servidores: três nós e o NAS.|In the servers VLAN: three nodes and the NAS.'),
          ('ws mac moon', 'Fora do laboratório: desktop, MacBook e cliente Moonlight.|Outside the lab: desktop, MacBook and Moonlight client.')]),
+ 'rag-busca-fluxo': dict(h=300, label='As cinco formas de busca|The five search methods',
+  boxes=[box('perg', 10, 95, 110, 70, 'Pergunta|Question'),
+         box('m2', 165, 25, 175, 75, 'M2 · Por palavra|M2 · By word;BM25'),
+         box('m3', 165, 160, 175, 75, 'M3 · Por significado|M3 · By meaning;vetores|vectors'),
+         box('m4', 385, 90, 160, 80, 'M4 · Híbrida|M4 · Hybrid;junta as listas (RRF)|merges the lists (RRF)'),
+         box('m5', 590, 90, 160, 80, 'M5 · Reranker;relê e reordena|rereads and reorders', 'alerta'),
+         box('m6', 590, 215, 160, 70, 'M6 · Links;segue os wikilinks|follows wikilinks'),
+         box('sai', 790, 90, 100, 80, '10 trechos|10 chunks;um por nota|one per note')],
+  arrows=[('perg', 'm2'), ('perg', 'm3'), ('m2', 'm4'), ('m3', 'm4'), ('m4', 'm5'), ('m6', 'm5'), ('m5', 'sai')],
+  steps=[('perg m2', 'M2 procura trechos com as mesmas palavras da pergunta.|M2 looks for chunks that share words with the question.'),
+         ('m3', 'M3 procura trechos com sentido parecido.|M3 looks for chunks with a similar meaning.'),
+         ('m4', 'M4 junta as duas listas numa só.|M4 merges the two lists into one.'),
+         ('m5', 'M5 relê cada trecho junto com a pergunta e reordena a lista.|M5 rereads each chunk together with the question and reorders the list.'),
+         ('m6', 'M6 acrescenta notas ligadas às primeiras e reordena de novo.|M6 adds notes linked to the top ones and reorders again.'),
+         ('sai', 'Cada método entrega 10 trechos, um por nota.|Each method delivers 10 chunks, one per note.')]),
 }
 
 
@@ -218,6 +233,7 @@ POSTS = {
  'multimodelo-ambiente': ('2026-10-29-multimodelo-duas-gpus', 'multimodelo-duas-gpus/ambiente'),
  'rag-ambiente': ('2026-10-29-rag-homelab-visibilidade', 'rag-homelab-visibilidade/ambiente'),
  'homelab-ambiente': ('2026-11-13-homelab-apresentacao', 'homelab-apresentacao/ambiente'),
+ 'rag-busca-fluxo': ('2026-12-31-rag-qual-busca-recupera-melhor', 'rag-comparativo/fluxo'),
 }
 
 

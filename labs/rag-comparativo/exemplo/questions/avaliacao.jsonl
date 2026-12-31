@@ -1,0 +1,3 @@
+{"id": "X-01", "conjunto": "avaliacao", "categoria": "fato_unica", "pergunta": "Por que o roteador reiniciava à noite?", "resposta_esperada": "A fonte era de 9 V, e o roteador precisa de 12 V.", "fatos_obrigatorios": ["fonte de 9 V no lugar da de 12 V"], "notas_origem": ["notas/roteador"]}
+{"id": "X-02", "conjunto": "avaliacao", "categoria": "fato_unica", "pergunta": "Quantas cópias diárias o backup guarda?", "resposta_esperada": "Sete.", "fatos_obrigatorios": ["7 cópias diárias"], "notas_origem": ["notas/backup"]}
+{"id": "X-03", "conjunto": "avaliacao", "categoria": "sem_resposta", "pergunta": "Qual é a marca da impressora 3D?", "resposta_esperada": "Não sei: a base não registra isso.", "fatos_obrigatorios": [], "notas_origem": []}

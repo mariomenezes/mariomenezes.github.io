@@ -1,0 +1,10 @@
+{
+ "melhor_consulta": "m5",
+ "variante": "um_por_nota",
+ "k_trechos": 10,
+ "criterio": "maior recall@10 na fase 1 (avaliacao); m5 e m6 empatam (0,89) e m5 tem menos da metade da latencia",
+ "m1_teto_tokens": 115000,
+ "amostragem_local": {"temperature": 1.0, "top_p": 0.95, "top_k": 20, "min_p": 0.0},
+ "thinking": false,
+ "m7_max_chamadas": 10
+}
